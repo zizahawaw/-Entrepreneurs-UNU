@@ -4,7 +4,6 @@ import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
 import { programsData } from '../../data/ecData';
 import {
-  Briefcase,
   CheckCircle2,
   ArrowRight,
   MessageCircle
@@ -40,7 +39,6 @@ const Program = () => {
       <section className="ec-hero-section" style={{ padding: '72px 0 64px' }}>
         <div className="ec-container" style={{ textAlign: 'center' }}>
           <div className="ec-eyebrow" style={{ margin: '0 auto 16px' }}>
-            <Briefcase size={14} />
             <span>{lang === 'id' ? 'PROGRAM KERJA & UNIT BISNIS' : 'WORK PROGRAMS & BUSINESS UNITS'}</span>
           </div>
           <h1 className="ec-section-title" style={{ fontSize: 'clamp(32px, 4vw, 50px)', maxWidth: 840, margin: '0 auto 20px' }}>
@@ -77,14 +75,8 @@ const Program = () => {
                 <button
                   key={cat.key}
                   type="button"
-                  className={`ec-lang-btn ${selectedCategory === cat.key ? 'active' : ''}`}
+                  className={`ec-filter-btn ${selectedCategory === cat.key ? 'active' : ''}`}
                   onClick={() => setSelectedCategory(cat.key)}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    background: selectedCategory === cat.key ? 'var(--ec-forest)' : 'var(--ec-sage-surface)',
-                    color: selectedCategory === cat.key ? '#fff' : 'var(--ec-slate)'
-                  }}
                 >
                   {cat.label}
                 </button>

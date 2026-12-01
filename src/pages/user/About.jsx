@@ -5,11 +5,9 @@ import { galleryData } from '../../data/ecData';
 import {
   Target,
   Compass,
-  Award,
   Users,
   CheckCircle2,
   ArrowRight,
-  TrendingUp,
   Heart,
   ShieldCheck,
   Lightbulb
@@ -87,7 +85,6 @@ const About = () => {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 56, alignItems: 'center' }}>
             <div>
               <div className="ec-eyebrow">
-                <Users size={13} />
                 <span>{lang === 'id' ? 'SIAPA KAMI' : 'WHO WE ARE'}</span>
               </div>
               <h2 className="ec-section-title" style={{ marginBottom: 20 }}>
@@ -131,7 +128,6 @@ const About = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <div className="ec-eyebrow">
-              <Target size={13} />
               <span>{lang === 'id' ? 'VISI & MISI' : 'VISION & MISSION'}</span>
             </div>
             <h2 className="ec-section-title">
@@ -191,7 +187,6 @@ const About = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <div className="ec-eyebrow">
-              <Award size={13} />
               <span>{lang === 'id' ? 'NILAI DASAR' : 'CORE VALUES'}</span>
             </div>
             <h2 className="ec-section-title">
@@ -218,7 +213,6 @@ const About = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <div className="ec-eyebrow">
-              <TrendingUp size={13} />
               <span>{lang === 'id' ? 'REKAM JEJAK' : 'JOURNEY & MILESTONES'}</span>
             </div>
             <h2 className="ec-section-title">
@@ -302,7 +296,6 @@ const About = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 40 }}>
             <div className="ec-eyebrow">
-              <Compass size={13} />
               <span>{lang === 'id' ? 'GALERI AKTIVITAS' : 'ACTIVITY GALLERY'}</span>
             </div>
             <h2 className="ec-section-title">

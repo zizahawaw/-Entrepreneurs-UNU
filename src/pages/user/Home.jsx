@@ -19,12 +19,8 @@ import {
   MapPin,
   Clock,
   Play,
-  ShoppingBag,
   ExternalLink,
   CheckCircle2,
-  Users,
-  Compass,
-  Briefcase,
   ChevronRight
 } from 'lucide-react';
 
@@ -77,7 +73,6 @@ const Home = () => {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 40, flexWrap: 'wrap', gap: 20 }}>
             <div>
               <div className="ec-eyebrow">
-                <Calendar size={13} />
                 <span>{t.eventUpdate.badge}</span>
               </div>
               <h2 className="ec-section-title">{t.eventUpdate.title}</h2>
@@ -112,11 +107,13 @@ const Home = () => {
 
                   <div style={{ padding: 24, display: 'flex', flexDirection: 'column', flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 13, color: 'var(--ec-muted)', marginBottom: 10, flexWrap: 'wrap' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        <Calendar size={14} color="#059669" /> {item.date}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <Calendar size={14} color="#059669" />
+                        <span>{item.date}</span>
                       </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                        <Clock size={14} color="#059669" /> {item.time}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <Clock size={14} color="#059669" />
+                        <span>{item.time}</span>
                       </span>
                     </div>
 
@@ -378,7 +375,6 @@ const Home = () => {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 44, flexWrap: 'wrap', gap: 20 }}>
             <div>
               <div className="ec-eyebrow">
-                <Briefcase size={13} />
                 <span>{t.featuredPrograms.eyebrow}</span>
               </div>
               <h2 className="ec-section-title">{t.featuredPrograms.headline}</h2>
@@ -423,7 +419,6 @@ const Home = () => {
           <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 44, flexWrap: 'wrap', gap: 20 }}>
             <div>
               <div className="ec-eyebrow">
-                <ShoppingBag size={13} />
                 <span>{t.featuredProducts.eyebrow}</span>
               </div>
               <h2 className="ec-section-title">{t.featuredProducts.headline}</h2>
@@ -476,7 +471,6 @@ const Home = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <div className="ec-eyebrow">
-              <Compass size={13} />
               <span>{t.journey.eyebrow}</span>
             </div>
             <h2 className="ec-section-title">{t.journey.headline}</h2>
@@ -560,24 +554,24 @@ const Home = () => {
               <p className="ec-section-desc">{t.achievements.subtitle}</p>
             </div>
             {/* Filter Tabs */}
-            <div style={{ display: 'flex', gap: 8, background: 'var(--ec-white)', padding: 4, borderRadius: 'var(--radius-full)', border: '1px solid var(--ec-border)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               <button
                 type="button"
-                className={`ec-lang-btn ${activeAchTab === 'all' ? 'active' : ''}`}
+                className={`ec-filter-btn ${activeAchTab === 'all' ? 'active' : ''}`}
                 onClick={() => setActiveAchTab('all')}
               >
                 {t.achievements.tabAll}
               </button>
               <button
                 type="button"
-                className={`ec-lang-btn ${activeAchTab === 'awards' ? 'active' : ''}`}
+                className={`ec-filter-btn ${activeAchTab === 'awards' ? 'active' : ''}`}
                 onClick={() => setActiveAchTab('awards')}
               >
                 {t.achievements.tabAwards}
               </button>
               <button
                 type="button"
-                className={`ec-lang-btn ${activeAchTab === 'works' ? 'active' : ''}`}
+                className={`ec-filter-btn ${activeAchTab === 'works' ? 'active' : ''}`}
                 onClick={() => setActiveAchTab('works')}
               >
                 {t.achievements.tabWorks}
@@ -623,7 +617,6 @@ const Home = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <div className="ec-eyebrow">
-              <Users size={13} />
               <span>{t.partners.eyebrow}</span>
             </div>
             <h2 className="ec-section-title">{t.partners.headline}</h2>

@@ -38,7 +38,6 @@ const Event = () => {
       <section className="ec-hero-section" style={{ padding: '72px 0 64px' }}>
         <div className="ec-container" style={{ textAlign: 'center' }}>
           <div className="ec-eyebrow" style={{ margin: '0 auto 16px' }}>
-            <Calendar size={14} />
             <span>{lang === 'id' ? 'AGENDA & KEGIATAN' : 'ACTIVITIES & EVENTS'}</span>
           </div>
           <h1 className="ec-section-title" style={{ fontSize: 'clamp(32px, 4vw, 50px)', maxWidth: 840, margin: '0 auto 20px' }}>
@@ -75,14 +74,8 @@ const Event = () => {
                 <button
                   key={f.key}
                   type="button"
-                  className={`ec-lang-btn ${selectedFilter === f.key ? 'active' : ''}`}
+                  className={`ec-filter-btn ${selectedFilter === f.key ? 'active' : ''}`}
                   onClick={() => setSelectedFilter(f.key)}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    background: selectedFilter === f.key ? 'var(--ec-forest)' : 'var(--ec-sage-surface)',
-                    color: selectedFilter === f.key ? '#fff' : 'var(--ec-slate)'
-                  }}
                 >
                   {f.label}
                 </button>
@@ -114,11 +107,13 @@ const Event = () => {
 
                   <div style={{ padding: 26, display: 'flex', flexDirection: 'column', flex: 1 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 13, color: 'var(--ec-muted)', marginBottom: 12, flexWrap: 'wrap' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <Calendar size={14} color="#059669" /> {item.date}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <Calendar size={14} color="#059669" />
+                        <span>{item.date}</span>
                       </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                        <Clock size={14} color="#059669" /> {item.time}
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                        <Clock size={14} color="#059669" />
+                        <span>{item.time}</span>
                       </span>
                     </div>
 

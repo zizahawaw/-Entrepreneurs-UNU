@@ -1,10 +1,6 @@
 import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { achievementsData, galleryData } from '../../data/ecData';
-import {
-  Award,
-  Compass
-} from 'lucide-react';
 
 const Achievement = () => {
   const { lang } = useLanguage();
@@ -30,7 +26,6 @@ const Achievement = () => {
       <section className="ec-hero-section" style={{ padding: '72px 0 64px' }}>
         <div className="ec-container" style={{ textAlign: 'center' }}>
           <div className="ec-eyebrow" style={{ margin: '0 auto 16px' }}>
-            <Award size={14} />
             <span>{lang === 'id' ? 'PENCAPAIAN & KARYA MAHASISWA' : 'ACHIEVEMENTS & STUDENT WORKS'}</span>
           </div>
           <h1 className="ec-section-title" style={{ fontSize: 'clamp(32px, 4vw, 50px)', maxWidth: 840, margin: '0 auto 20px' }}>
@@ -60,14 +55,13 @@ const Achievement = () => {
             </div>
 
             {/* Filter Tabs */}
-            <div style={{ display: 'flex', gap: 8, background: 'var(--ec-sage-surface)', padding: 4, borderRadius: 'var(--radius-full)' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
               {tabs.map((tab) => (
                 <button
                   key={tab.key}
                   type="button"
-                  className={`ec-lang-btn ${activeTab === tab.key ? 'active' : ''}`}
+                  className={`ec-filter-btn ${activeTab === tab.key ? 'active' : ''}`}
                   onClick={() => setActiveTab(tab.key)}
-                  style={{ padding: '8px 18px', fontSize: 13 }}
                 >
                   {tab.label}
                 </button>
@@ -112,7 +106,6 @@ const Achievement = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 44 }}>
             <div className="ec-eyebrow">
-              <Compass size={13} />
               <span>GALERI REKAM JEJAK</span>
             </div>
             <h2 className="ec-section-title">

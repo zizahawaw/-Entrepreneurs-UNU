@@ -121,14 +121,8 @@ const News = () => {
                 <button
                   key={c.key}
                   type="button"
-                  className={`ec-lang-btn ${selectedCat === c.key ? 'active' : ''}`}
+                  className={`ec-filter-btn ${selectedCat === c.key ? 'active' : ''}`}
                   onClick={() => setSelectedCat(c.key)}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    background: selectedCat === c.key ? 'var(--ec-forest)' : 'var(--ec-sage-surface)',
-                    color: selectedCat === c.key ? '#fff' : 'var(--ec-slate)'
-                  }}
                 >
                   {c.label}
                 </button>

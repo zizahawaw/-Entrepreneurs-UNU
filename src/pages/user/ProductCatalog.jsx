@@ -48,7 +48,6 @@ const ProductCatalog = () => {
       <section className="ec-hero-section" style={{ padding: '72px 0 64px' }}>
         <div className="ec-container" style={{ textAlign: 'center' }}>
           <div className="ec-eyebrow" style={{ margin: '0 auto 16px' }}>
-            <ShoppingBag size={14} />
             <span>KATALOG PRODUK & LAYANAN</span>
           </div>
           <h1 className="ec-section-title" style={{ fontSize: 'clamp(32px, 4vw, 50px)', maxWidth: 840, margin: '0 auto 20px' }}>
@@ -105,14 +104,8 @@ const ProductCatalog = () => {
                 <button
                   key={c.key}
                   type="button"
-                  className={`ec-lang-btn ${selectedCat === c.key ? 'active' : ''}`}
+                  className={`ec-filter-btn ${selectedCat === c.key ? 'active' : ''}`}
                   onClick={() => setSelectedCat(c.key)}
-                  style={{
-                    padding: '8px 16px',
-                    fontSize: 13,
-                    background: selectedCat === c.key ? 'var(--ec-forest)' : 'var(--ec-sage-surface)',
-                    color: selectedCat === c.key ? '#fff' : 'var(--ec-slate)'
-                  }}
                 >
                   {c.label}
                 </button>

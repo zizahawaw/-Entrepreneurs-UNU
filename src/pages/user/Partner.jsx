@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { partnersData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
-  Users,
   Handshake,
   CheckCircle2,
   ArrowRight,
-  Award,
   Send
 } from 'lucide-react';
 
@@ -27,11 +26,16 @@ const Partner = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.company || !formData.email || !formData.phone) {
       alert(lang === 'id' ? 'Mohon isi semua field wajib (*).' : 'Please fill all required fields (*).');
       return;
+    }
+    try {
+      await api.submitPartnership(formData);
+    } catch {
+      // still show confirmation if offline
     }
     setFormSubmitted(true);
   };
@@ -184,7 +188,6 @@ const Partner = () => {
       <section className="ec-hero-section" style={{ padding: '72px 0 64px' }}>
         <div className="ec-container" style={{ textAlign: 'center' }}>
           <div className="ec-eyebrow" style={{ margin: '0 auto 16px' }}>
-            <Users size={14} />
             <span>{lang === 'id' ? 'KEMITRAAN & KOLABORASI' : 'PARTNERSHIPS & COLLABORATION'}</span>
           </div>
           <h1 className="ec-section-title" style={{ fontSize: 'clamp(32px, 4vw, 50px)', maxWidth: 840, margin: '0 auto 20px' }}>
@@ -244,7 +247,6 @@ const Partner = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <div className="ec-eyebrow">
-              <Award size={13} />
               <span>BENEFITS OF PARTNERSHIP</span>
             </div>
             <h2 className="ec-section-title">

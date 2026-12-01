@@ -1,53 +1,77 @@
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useContent } from '../../context/ContentContext';
 import { translations } from '../../data/translations';
 
 const HeroSection = () => {
   const { lang } = useLanguage();
+  const { content } = useContent();
   const t = translations[lang].hero;
 
-  const eventCards = [
+  const defaultCards = [
     {
       id: 1,
       image: 'https://images.unsplash.com/photo-1540575467063-178a50c2df87?auto=format&fit=crop&w=600&q=80',
       status: lang === 'id' ? 'Segera Hadir' : 'Coming Soon',
-      statusColor: '#ea580c',
       statusBg: 'rgba(234, 88, 12, 0.95)',
       title: 'Entrepreneurship Talk',
-      desc: lang === 'id' ? 'Seminar & Business Sharing' : 'Seminar & Business Sharing',
+      desc: 'Seminar & Business Sharing',
       link: '/event'
     },
     {
       id: 2,
       image: 'https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=600&q=80',
       status: lang === 'id' ? 'Akan Datang' : 'Upcoming',
-      statusColor: '#059669',
       statusBg: 'rgba(5, 150, 105, 0.95)',
       title: 'Business Workshop',
-      desc: lang === 'id' ? 'Learn & Develop Skills' : 'Learn & Develop Skills',
+      desc: 'Learn & Develop Skills',
       link: '/event'
     },
     {
       id: 3,
       image: 'https://images.unsplash.com/photo-1559223607-a43c990c692c?auto=format&fit=crop&w=600&q=80',
       status: lang === 'id' ? 'Pendaftaran Segera' : 'Registration Soon',
-      statusColor: '#0284c7',
       statusBg: 'rgba(2, 132, 199, 0.95)',
       title: 'Business Competition',
-      desc: lang === 'id' ? 'Show Your Best Ideas' : 'Show Your Best Ideas',
+      desc: 'Show Your Best Ideas',
       link: '/event'
     },
     {
       id: 4,
       image: 'https://images.unsplash.com/photo-1528605248644-14dd04022da1?auto=format&fit=crop&w=600&q=80',
       status: lang === 'id' ? 'Segera Hadir' : 'Coming Soon',
-      statusColor: '#059669',
       statusBg: 'rgba(5, 150, 105, 0.95)',
       title: 'Entrepreneur Gathering',
-      desc: lang === 'id' ? 'Connect & Collaborate' : 'Connect & Collaborate',
+      desc: 'Connect & Collaborate',
       link: '/event'
     }
   ];
+
+  const liveHeroEvents = content?.heroEvents;
+  const eventCards = defaultCards.map((fallback, idx) => {
+    const ev = Array.isArray(liveHeroEvents) ? liveHeroEvents[idx] : null;
+    if (!ev) return fallback;
+    const rawDesc = ev.shortDesc || ev.desc || fallback.desc;
+    const conciseDesc = rawDesc.length > 42 ? fallback.desc : rawDesc;
+    return {
+      id: ev.id || fallback.id,
+      image: ev.showcaseImage || ev.poster || ev.image || fallback.image,
+      status: ev.status || fallback.status,
+      statusBg:
+        ev.status === 'Coming Soon'
+          ? 'rgba(234, 88, 12, 0.95)'
+          : ev.status === 'Registration Soon'
+          ? 'rgba(2, 132, 199, 0.95)'
+          : 'rgba(5, 150, 105, 0.95)',
+      title: ev.name || ev.title?.en || ev.title || fallback.title,
+      desc: conciseDesc,
+      link: ev.slug ? `/event/${ev.slug}` : '/event'
+    };
+  });
+
+  const heroCfg = content?.homepage?.hero;
+  const isDefaultHeadlineEn = !heroCfg?.headlineEn || heroCfg.headlineEn === 'Turn Your Ideas Into Real Businesses.';
+  const isDefaultHeadlineId = !heroCfg?.headlineId || heroCfg.headlineId === 'Ubah Ide Kreatif Menjadi Bisnis Nyata';
 
   return (
     <section className="ec-hero-smartstart">
@@ -57,27 +81,33 @@ const HeroSection = () => {
           <div className="ec-hero-smartstart-left">
             {/* Clean Editorial Eyebrow (No AI Capsule Badge) */}
             <div className="ec-hero-clean-eyebrow">
-              {t.eyebrow}
+              {heroCfg?.eyebrow || t.eyebrow}
             </div>
 
             {/* Main Headline */}
             <h1 className="ec-hero-smartstart-headline">
               {lang === 'id' ? (
-                <>
-                  Ubah Ide Kreatif <br />
-                  Menjadi <span className="ec-text-highlight">Bisnis Nyata</span>
-                </>
-              ) : (
+                isDefaultHeadlineId ? (
+                  <>
+                    Ubah Ide Kreatif <br />
+                    Menjadi <span className="ec-text-highlight">Bisnis Nyata</span>
+                  </>
+                ) : (
+                  heroCfg.headlineId
+                )
+              ) : isDefaultHeadlineEn ? (
                 <>
                   Turn Your Ideas <br />
                   Into <span className="ec-text-highlight">Real Businesses</span>
                 </>
+              ) : (
+                heroCfg.headlineEn
               )}
             </h1>
 
             {/* Description */}
             <p className="ec-hero-smartstart-desc">
-              {t.description}
+              {lang === 'id' ? heroCfg?.descriptionId || t.description : heroCfg?.descriptionEn || t.description}
             </p>
 
             {/* Dual Action Buttons */}

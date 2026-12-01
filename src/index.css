@@ -27,8 +27,8 @@
   --ec-border: #e2e8f0;
   --ec-border-green: rgba(5, 150, 105, 0.16);
 
-  /* Typography — Montserrat */
-  --font-heading: 'Montserrat', system-ui, -apple-system, sans-serif;
+  /* Typography — Saira (Headings & Display) + Montserrat (Body & UI) */
+  --font-heading: 'Saira', 'Montserrat', system-ui, -apple-system, sans-serif;
   --font-sans: 'Montserrat', system-ui, -apple-system, sans-serif;
   
   /* Soft Shadows */
@@ -53,7 +53,6 @@
   box-sizing: border-box;
   margin: 0;
   padding: 0;
-  font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 }
 
 html {
@@ -63,10 +62,10 @@ html {
 }
 
 body {
-  font-family: 'Montserrat', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
   color: var(--ec-slate);
   background-color: var(--ec-sage-bg);
-  line-height: 1.6;
+  line-height: 1.65;
   overflow-x: hidden;
   min-height: 100vh;
 }
@@ -82,8 +81,9 @@ body {
 h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   color: var(--ec-deep-green);
-  line-height: 1.2;
+  line-height: 1.16;
   font-weight: 700;
+  letter-spacing: -0.015em;
 }
 
 a {
@@ -132,9 +132,9 @@ button, input, textarea, select {
 /* Eyebrow / Badges — Clean, Modern, Elegant Editorial Typography (No AI pill capsule) */
 .ec-eyebrow {
   display: inline-block;
-  font-family: 'Montserrat', sans-serif;
-  font-size: 11.5px;
-  font-weight: 800;
+  font-family: var(--font-heading);
+  font-size: 12px;
+  font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--ec-emerald);
@@ -214,6 +214,75 @@ button, input, textarea, select {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(249, 115, 22, 0.35);
   color: var(--ec-white);
+}
+
+/* ==========================================================================
+   FILTER TABS / BUTTONS — Modern, Elegant Verdant Sky Filter Pills
+   ========================================================================== */
+
+.ec-filter-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 8px 20px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: 999px;
+  border: 1px solid rgba(5, 150, 105, 0.18);
+  background: #ffffff;
+  color: var(--ec-slate);
+  cursor: pointer;
+  transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  outline: none;
+  white-space: nowrap;
+}
+
+.ec-filter-btn:hover {
+  background: rgba(5, 150, 105, 0.08);
+  color: var(--ec-forest);
+  border-color: rgba(5, 150, 105, 0.38);
+  transform: translateY(-1px);
+}
+
+.ec-filter-btn.active {
+  background: var(--ec-forest);
+  color: #ffffff;
+  border-color: var(--ec-forest);
+  box-shadow: 0 4px 14px rgba(4, 62, 46, 0.22);
+}
+
+.ec-lang-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid rgba(5, 150, 105, 0.18);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ec-slate);
+  padding: 8px 18px;
+  font-family: 'Montserrat', sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: all 0.22s ease;
+}
+
+.ec-lang-btn.active {
+  background: var(--ec-forest) !important;
+  color: #ffffff !important;
+  border-color: var(--ec-forest) !important;
+}
+
+/* Icon & Text Spacing Helpers */
+.ec-icon-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
 }
 
 /* Cards */
@@ -459,7 +528,7 @@ button, input, textarea, select {
    ========================================================================== */
 
 .ec-hero-smartstart {
-  padding: 16px 0 36px;
+  padding: 16px 0 48px;
   min-height: calc(100vh - 72px);
   display: flex;
   align-items: center;
@@ -704,7 +773,7 @@ button, input, textarea, select {
   color: var(--ec-white);
   padding: 32px 0;
   border-radius: var(--radius-lg);
-  margin: -20px auto 56px;
+  margin: 28px auto 64px;
   box-shadow: var(--shadow-lg);
   position: relative;
   z-index: 10;

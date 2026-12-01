@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { eventsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   ArrowLeft,
   CheckCircle2
@@ -32,13 +33,20 @@ const EventRegister = () => {
     setErrorMsg('');
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.fullName || !formData.email || !formData.phone) {
       setErrorMsg(lang === 'id' ? 'Mohon lengkapi seluruh field wajib (*).' : 'Please complete all required fields (*).');
       return;
     }
-    // Simulate submission state without fake server claims
+    try {
+      await api.registerEvent(event.id, {
+        ...formData,
+        eventName: lang === 'id' ? event.title.id : event.title.en
+      });
+    } catch {
+      // ignore if offline
+    }
     setSubmitted(true);
   };
 

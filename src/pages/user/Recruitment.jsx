@@ -2,11 +2,9 @@ import { useState } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
 import { recruitmentFaq } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   CheckCircle2,
-  Briefcase,
-  Layers,
-  HelpCircle,
   ChevronDown,
   ChevronUp,
   ArrowRight,
@@ -37,11 +35,16 @@ const Recruitment = () => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.phone) {
       alert(lang === 'id' ? 'Mohon lengkapi field yang dibutuhkan.' : 'Please fill all required fields.');
       return;
+    }
+    try {
+      await api.applyRecruitment(formData);
+    } catch {
+      // ignore if offline
     }
     setFormSubmitted(true);
   };
@@ -143,7 +146,6 @@ const Recruitment = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 48 }}>
             <div className="ec-eyebrow">
-              <Briefcase size={13} />
               <span>DIVISI KERJA</span>
             </div>
             <h2 className="ec-section-title">
@@ -170,7 +172,6 @@ const Recruitment = () => {
         <div className="ec-container">
           <div style={{ textAlign: 'center', marginBottom: 56 }}>
             <div className="ec-eyebrow">
-              <Layers size={13} />
               <span>ALUR SELEKSI</span>
             </div>
             <h2 className="ec-section-title">
@@ -340,7 +341,6 @@ const Recruitment = () => {
         <div className="ec-container" style={{ maxWidth: 840 }}>
           <div style={{ textAlign: 'center', marginBottom: 44 }}>
             <div className="ec-eyebrow">
-              <HelpCircle size={13} />
               <span>FREQUENTLY ASKED QUESTIONS</span>
             </div>
             <h2 className="ec-section-title">

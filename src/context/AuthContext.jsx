@@ -8,7 +8,8 @@ export const AuthProvider = ({ children }) => {
   const [loading, setLoading] = useState(() => Boolean(getSessionToken()) || isDemoMode());
 
   useEffect(() => {
-    if (!getSessionToken() && !isDemoMode()) return;
+    setDemoMode(false);
+    if (!getSessionToken()) return;
     let active = true;
     adminApi
       .me()

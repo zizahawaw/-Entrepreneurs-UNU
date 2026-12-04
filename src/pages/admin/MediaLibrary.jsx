@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { Modal, ConfirmDialog, Toast } from '../../components/admin/AdminUI';
 import { Upload, Search, Copy, Trash2, Eye, Edit2 } from 'lucide-react';
 
@@ -13,6 +13,7 @@ const MediaLibrary = () => {
   const [renameVal, setRenameVal] = useState('');
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [uploading, setUploading] = useState(false);
+  const [uploadFolder, setUploadFolder] = useState('lainnya');
   const [toast, setToast] = useState(null);
 
   const load = async () => {
@@ -47,8 +48,8 @@ const MediaLibrary = () => {
       setToast({ type: 'error', message: 'Format gambar harus PNG, JPG, atau WEBP.' });
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      setToast({ type: 'error', message: 'Ukuran maksimal file 5MB.' });
+    if (file.size > 2 * 1024 * 1024) {
+      setToast({ type: 'error', message: 'Ukuran maksimal file 2MB.' });
       return;
     }
     setUploading(true);
@@ -61,16 +62,16 @@ const MediaLibrary = () => {
       });
       await adminApi.uploadMedia({
         file,
-        folder: 'lainnya',
+        folder: uploadFolder,
         filename: file.name,
         name: file.name.replace(/\.[^.]+$/, ''),
         mimeType: file.type,
         dataBase64
       });
-      setToast({ type: 'success', message: 'Gambar berhasil diunggah ke Media Library.' });
+      setToast({ type: 'success', message: 'Gambar berhasil diunggah ke Supabase Storage.' });
       await load();
     } catch (err) {
-      setToast({ type: 'error', message: err?.response?.data?.error?.message || 'Gagal mengunggah gambar.' });
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal mengunggah gambar.') });
     } finally {
       setUploading(false);
     }
@@ -112,11 +113,23 @@ const MediaLibrary = () => {
           <h1 className="ec-admin-page-title">Media Library</h1>
           <p className="ec-admin-page-desc">Kelola seluruh aset visual poster event, produk, berita, logo mitra, dan banner website.</p>
         </div>
-        <label className="ec-admin-btn ec-admin-btn-primary" style={{ cursor: 'pointer' }}>
-          <Upload size={16} />
-          <span>{uploading ? 'Mengunggah...' : 'Upload Image'}</span>
-          <input type="file" accept="image/*" hidden onChange={handleUpload} disabled={uploading} />
-        </label>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <select className="ec-admin-select" style={{ width: 170 }} value={uploadFolder} onChange={(e) => setUploadFolder(e.target.value)}>
+            <option value="lainnya">Bucket: lainnya</option>
+            <option value="event">Bucket: event</option>
+            <option value="program">Bucket: program</option>
+            <option value="produk">Bucket: produk</option>
+            <option value="berita">Bucket: berita</option>
+            <option value="mitra">Bucket: mitra</option>
+            <option value="achievement">Bucket: achievement</option>
+            <option value="about">Bucket: about</option>
+          </select>
+          <label className="ec-admin-btn ec-admin-btn-primary" style={{ cursor: 'pointer' }}>
+            <Upload size={16} />
+            <span>{uploading ? 'Mengunggah...' : 'Upload Image'}</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp" hidden onChange={handleUpload} disabled={uploading} />
+          </label>
+        </div>
       </div>
 
       <div className="ec-admin-card" style={{ marginBottom: 20, display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between' }}>

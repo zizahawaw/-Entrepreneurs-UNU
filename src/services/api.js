@@ -1,13 +1,4 @@
 import axios from 'axios';
-import {
-  eventsData,
-  programsData,
-  productsData,
-  newsData,
-  achievementsData,
-  partnersData,
-  heroEventCards
-} from '../data/ecData';
 import { mockAdminStore } from './mockAdminStore';
 
 export const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
@@ -53,6 +44,31 @@ apiClient.interceptors.request.use((config) => {
   return config;
 });
 
+apiClient.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    const status = error?.response?.status;
+    const url = error?.config?.url || '';
+    if (status === 401 && url.includes('/admin/') && !url.includes('/admin/login')) {
+      setSessionToken(null);
+      setDemoMode(false);
+    }
+    return Promise.reject(error);
+  }
+);
+
+export const extractErrorMessage = (err, fallback = 'Terjadi kesalahan pada server.') => {
+  const apiErr = err?.response?.data?.error;
+  if (apiErr) {
+    if (Array.isArray(apiErr.details) && apiErr.details.length > 0) {
+      const first = apiErr.details[0];
+      return `${apiErr.message} (${first.field ? `${first.field}: ` : ''}${first.message})`;
+    }
+    if (apiErr.message) return apiErr.message;
+  }
+  return err?.message || fallback;
+};
+
 const safeRequest = async (requestFn, fallbackData) => {
   try {
     const res = await requestFn();
@@ -69,32 +85,58 @@ const safeRequest = async (requestFn, fallbackData) => {
   }
 };
 
-const normalizeEvent = (e) => ({
-  id: e.id,
-  slug: e.slug,
-  name: e.judul || e.name || '',
-  category: e.kategori || e.category || 'Seminar',
-  shortDesc: e.ringkasan || e.shortDesc || '',
-  fullDesc: e.deskripsi || e.fullDesc || '',
-  poster: e.foto_cover || e.poster || '',
-  date: e.tanggal_mulai ? String(e.tanggal_mulai).slice(0, 10) : e.date || '',
-  startTime: e.tanggal_mulai ? String(e.tanggal_mulai).slice(11, 16) : e.startTime || '09:00',
-  endTime: e.tanggal_selesai ? String(e.tanggal_selesai).slice(11, 16) : e.endTime || '12:00',
-  location: e.lokasi || e.location || '',
-  registrationStatus: e.pendaftaran_dibuka ? 'open' : 'closed',
-  status: e.status_event || e.status || 'Upcoming',
-  displayOnHomepage: e.status_aktif !== false,
-  quota: e.kuota ?? e.quota ?? 100
-});
+const normalizePhone = (val) => {
+  if (!val) return null;
+  const raw = String(val).trim();
+  const waMatch = raw.match(/wa\.me\/(\+?\d+)/i);
+  const digits = (waMatch ? waMatch[1] : raw).replace(/[^\d+]/g, '');
+  if (!digits) return null;
+  if (digits.startsWith('62')) return `0${digits.slice(2)}`;
+  if (digits.startsWith('+62')) return digits;
+  if (digits.startsWith('08')) return digits;
+  return digits;
+};
+
+const cleanOptionalUrl = (val) => {
+  if (!val) return null;
+  const trimmed = String(val).trim();
+  if (!trimmed) return null;
+  return trimmed;
+};
+
+const normalizeEvent = (e) => {
+  const startStr = e.tanggal_mulai ? String(e.tanggal_mulai) : '';
+  const endStr = e.tanggal_selesai ? String(e.tanggal_selesai) : '';
+  return {
+    id: e.id,
+    slug: e.slug,
+    name: e.judul || e.name || '',
+    category: e.kategori || e.category || 'Seminar',
+    shortDesc: e.ringkasan || (e.deskripsi ? String(e.deskripsi).slice(0, 160) : '') || e.shortDesc || '',
+    fullDesc: e.deskripsi || e.fullDesc || '',
+    poster: e.foto_cover || e.poster || '',
+    date: startStr ? startStr.slice(0, 10) : e.date || '',
+    startTime: startStr && startStr.length >= 16 ? startStr.slice(11, 16) : e.startTime || '09:00',
+    endTime: endStr && endStr.length >= 16 ? endStr.slice(11, 16) : e.endTime || '12:00',
+    location: e.lokasi || e.location || 'Kampus Terpadu UNU Yogyakarta',
+    registrationStatus: e.pendaftaran_dibuka ? 'open' : 'closed',
+    status: e.status_event || e.status || (e.pendaftaran_dibuka ? 'Upcoming' : 'Completed'),
+    displayOnHomepage: e.status_aktif !== false,
+    quota: e.kuota ?? e.quota ?? 100,
+    remainingQuota: e.sisa_kuota ?? e.kuota ?? 100,
+    deadline: e.batas_daftar ? String(e.batas_daftar) : ''
+  };
+};
 
 const normalizeProgram = (p) => ({
   id: p.id,
   slug: p.slug,
   name: p.nama || p.name || '',
   category: p.kategori || p.category || '',
-  shortDesc: p.deskripsi_singkat || p.shortDesc || '',
-  fullDesc: p.deskripsi_lengkap || p.fullDesc || '',
+  shortDesc: p.deskripsi_singkat || (p.deskripsi ? String(p.deskripsi).slice(0, 160) : '') || p.shortDesc || '',
+  fullDesc: p.deskripsi || p.deskripsi_lengkap || p.fullDesc || '',
   image: p.foto_cover || p.image || '',
+  gallery: Array.isArray(p.galeri) ? p.galeri : [],
   status: p.status_aktif === false ? 'inactive' : p.status || 'active',
   order: p.urutan ?? p.order ?? 1,
   displayOnHomepage: p.status_aktif !== false
@@ -107,10 +149,11 @@ const normalizeProduct = (p) => ({
   category: p.kategori || p.category || 'Merchandise',
   description: p.deskripsi || p.description || '',
   image: p.foto_cover || p.image || '',
+  gallery: Array.isArray(p.galeri) ? p.galeri : [],
   price: Number(p.harga ?? p.price ?? 0),
-  stock: p.stok ?? p.stock ?? 0,
+  stock: p.stok ?? p.stock ?? (p.status_stok === 'habis' ? 0 : 10),
   availability: p.status_stok === 'habis' ? 'Out of Stock' : p.availability || 'Ready Stock',
-  whatsappLink: p.link_wa || p.whatsappLink || '',
+  whatsappLink: p.link_whatsapp || p.no_whatsapp || p.link_wa || p.whatsappLink || '',
   marketplaceLink: p.link_shopee || p.marketplaceLink || '',
   featured: Boolean(p.unggulan ?? p.featured)
 });
@@ -121,8 +164,8 @@ const normalizeNews = (n) => ({
   title: n.judul || n.title || '',
   category: n.kategori || n.category || 'Berita',
   thumbnail: n.gambar_sampul || n.thumbnail || '',
-  shortDesc: n.ringkasan || n.shortDesc || '',
-  content: n.isi || n.content || '',
+  shortDesc: n.ringkasan || (n.konten ? String(n.konten).replace(/<[^>]+>/g, '').slice(0, 160) : '') || n.shortDesc || '',
+  content: n.konten || n.isi || n.content || '',
   author: n.penulis || n.author || 'Tim Media EC',
   publishedAt: n.published_at ? String(n.published_at).slice(0, 10) : n.publishedAt || '',
   status: n.status ? n.status.charAt(0).toUpperCase() + n.status.slice(1) : 'Draft',
@@ -136,6 +179,7 @@ const normalizeAchievement = (a) => ({
   description: a.deskripsi || a.description || '',
   year: String(a.tahun || a.year || new Date().getFullYear()),
   image: a.gambar || a.image || '',
+  externalLink: a.link_eksternal || a.externalLink || '',
   documentation: a.nama_anggota || a.documentation || '',
   featured: Boolean(a.unggulan ?? a.featured)
 });
@@ -152,6 +196,35 @@ const normalizePartner = (p) => ({
   displayStatus: p.status_tampil === false ? 'hidden' : p.displayStatus || 'published'
 });
 
+const APP_STATUS_TO_BE = {
+  Pending: 'terkirim',
+  'Under Review': 'seleksi_berkas',
+  Interview: 'wawancara',
+  Accepted: 'diterima',
+  Rejected: 'tidak_lolos'
+};
+
+const APP_STATUS_FROM_BE = {
+  terkirim: 'Pending',
+  seleksi_berkas: 'Under Review',
+  wawancara: 'Under Review',
+  diterima: 'Accepted',
+  tidak_lolos: 'Rejected'
+};
+
+const PARTNER_STATUS_TO_BE = {
+  New: 'baru',
+  Read: 'dihubungi',
+  'In Progress': 'dihubungi',
+  Completed: 'selesai'
+};
+
+const PARTNER_STATUS_FROM_BE = {
+  baru: 'New',
+  dihubungi: 'In Progress',
+  selesai: 'Completed'
+};
+
 export const api = {
   getHome: () =>
     safeRequest(async () => {
@@ -163,108 +236,142 @@ export const api = {
           data: {
             about: d.about,
             stats: Array.isArray(d.statistik)
-              ? d.statistik.map((s) => ({ labelId: s.label, labelEn: s.label, value: String(s.nilai_angka ?? s.nilai ?? '') }))
+              ? d.statistik.map((s) => ({ labelId: s.label, labelEn: s.label, value: `${s.prefix || ''}${s.nilai_angka ?? s.nilai ?? ''}${s.suffix || ''}` }))
               : d.stats,
             heroEvents: Array.isArray(d.event_aktif) ? d.event_aktif.map(normalizeEvent) : d.heroEvents,
             events: Array.isArray(d.event_aktif) ? d.event_aktif.map(normalizeEvent) : d.events,
+            recruitment: d.rekrutmen_aktif || null,
             programs: Array.isArray(d.program) ? d.program.map(normalizeProgram) : d.programs,
             products: Array.isArray(d.produk_unggulan) ? d.produk_unggulan.map(normalizeProduct) : d.products,
             news: Array.isArray(d.berita_terbaru) ? d.berita_terbaru.map(normalizeNews) : d.news,
+            social: Array.isArray(d.sosmed) ? d.sosmed : [],
             partners: Array.isArray(d.mitra) ? d.mitra.map(normalizePartner) : d.partners
           }
         }
       };
     }, {
-      about: { tagline: 'Turn Your Ideas Into Real Businesses.' },
-      stats: [
-        { labelId: 'Anggota Aktif', labelEn: 'Active Members', value: '40+' },
-        { labelId: 'Program Unggulan', labelEn: 'Core Programs', value: '6' },
-        { labelId: 'Kegiatan & Workshop', labelEn: 'Events & Workshops', value: '15+' },
-        { labelId: 'Mitra Kolaboratif', labelEn: 'Partner Collaborations', value: '10+' }
-      ],
-      heroEvents: heroEventCards,
-      events: eventsData,
-      programs: programsData,
-      products: productsData,
-      news: newsData,
-      achievements: achievementsData,
-      partners: partnersData
+      about: null,
+      stats: [],
+      heroEvents: [],
+      events: [],
+      programs: [],
+      products: [],
+      news: [],
+      achievements: [],
+      partners: []
     }),
 
   getHomepage: () => safeRequest(() => apiClient.get('/home'), null),
   getAbout: () => safeRequest(() => apiClient.get('/about'), null),
-  getPrograms: (params) => safeRequest(() => apiClient.get('/programs', { params }), programsData),
+  getPrograms: (params) =>
+    safeRequest(async () => {
+      const res = await apiClient.get('/programs', { params });
+      return { data: { ...res.data, data: (res.data?.data || []).map(normalizeProgram) } };
+    }, []),
   getProgramBySlug: (slug) =>
-    safeRequest(
-      () => apiClient.get(`/programs/${slug}`),
-      programsData.find((p) => p.id === slug || p.name.toLowerCase().includes(slug.toLowerCase())) || programsData[0]
-    ),
-  getEvents: (params) => safeRequest(() => apiClient.get('/events', { params }), eventsData),
+    safeRequest(async () => {
+      const res = await apiClient.get(`/programs/${slug}`);
+      return { data: { data: normalizeProgram(res.data.data) } };
+    }, null),
+  getEvents: (params) =>
+    safeRequest(async () => {
+      const res = await apiClient.get('/events', { params });
+      return { data: { ...res.data, data: (res.data?.data || []).map(normalizeEvent) } };
+    }, []),
   getEventBySlug: (slug) =>
-    safeRequest(
-      () => apiClient.get(`/events/${slug}`),
-      eventsData.find((e) => e.slug === slug) || eventsData[0]
-    ),
+    safeRequest(async () => {
+      const res = await apiClient.get(`/events/${slug}`);
+      return { data: { data: normalizeEvent(res.data.data) } };
+    }, null),
   registerEvent: async (eventId, data) => {
     const res = await apiClient.post(`/events/${eventId}/register`, {
-      nama_lengkap: data.fullName || data.name || data.nama,
+      nama: data.fullName || data.name || data.nama,
+      institusi: data.institution || data.institusi || data.studyProgram || 'UNU Yogyakarta',
       email: data.email,
-      whatsapp: data.phone || data.whatsapp,
-      instansi: data.institution || data.institusi || 'UNU Yogyakarta',
+      no_whatsapp: normalizePhone(data.phone || data.whatsapp || data.no_whatsapp),
       website: ''
     });
     return res.data;
   },
-  getProducts: (params) => safeRequest(() => apiClient.get('/products', { params }), productsData),
+  getProducts: (params) =>
+    safeRequest(async () => {
+      const res = await apiClient.get('/products', { params });
+      return { data: { ...res.data, data: (res.data?.data || []).map(normalizeProduct) } };
+    }, []),
+  getProductBySlug: (slug) =>
+    safeRequest(async () => {
+      const res = await apiClient.get(`/products/${slug}`);
+      return { data: { data: normalizeProduct(res.data.data) } };
+    }, null),
   clickProduct: async (id, jenis = 'whatsapp') => {
     try {
-      await apiClient.post(`/products/${id}/click`, { tipe: jenis });
+      await apiClient.post(`/products/${id}/click`, { channel: jenis === 'shopee' ? 'shopee' : 'whatsapp' });
     } catch {
       // ignore offline tracking
     }
   },
-  getNews: (params) => safeRequest(() => apiClient.get('/news', { params }), newsData),
+  getNews: (params) =>
+    safeRequest(async () => {
+      const res = await apiClient.get('/news', { params });
+      return { data: { ...res.data, data: (res.data?.data || []).map(normalizeNews) } };
+    }, []),
   getNewsBySlug: (slug) =>
-    safeRequest(
-      () => apiClient.get(`/news/${slug}`),
-      newsData.find((n) => n.slug === slug) || newsData[0]
-    ),
-  getAchievements: (params) => safeRequest(() => apiClient.get('/achievements', { params }), achievementsData),
-  getPartners: () => safeRequest(() => apiClient.get('/partners'), partnersData),
+    safeRequest(async () => {
+      const res = await apiClient.get(`/news/${slug}`);
+      return { data: { data: normalizeNews(res.data.data) } };
+    }, null),
+  getAchievements: (params) =>
+    safeRequest(async () => {
+      const res = await apiClient.get('/achievements', { params });
+      return { data: { ...res.data, data: (res.data?.data || []).map(normalizeAchievement) } };
+    }, []),
+  getPartners: () =>
+    safeRequest(async () => {
+      const res = await apiClient.get('/partners');
+      return { data: { ...res.data, data: (res.data?.data || []).map(normalizePartner) } };
+    }, []),
   submitPartnership: async (data) => {
     const res = await apiClient.post('/partnerships', {
-      nama_instansi: data.company,
-      nama_pic: data.name,
-      email_pic: data.email,
-      whatsapp_pic: data.phone,
-      jenis_kerja_sama: data.partnershipType,
-      pesan: data.message,
+      nama: data.name,
+      institusi: data.company,
+      email: data.email,
+      no_whatsapp: normalizePhone(data.phone),
+      jenis_kerjasama: data.partnershipType,
+      pesan: data.message || 'Pengajuan kerja sama melalui portal mitra.',
       website: ''
     });
     return res.data;
   },
   getRecruitment: () =>
     safeRequest(() => apiClient.get('/recruitment'), {
-      periode: 'Batch 2026',
-      isOpen: true,
-      startDate: '2026-03-01',
-      endDate: '2026-04-30'
+      id: null,
+      judul: 'Open Recruitment Batch 2026',
+      status: 'dibuka',
+      tanggal_buka: '2026-03-01',
+      tanggal_tutup: '2026-04-30',
+      posisi: []
     }),
   applyRecruitment: async (data) => {
     const res = await apiClient.post('/recruitment/apply', {
+      periode_id: data.periode_id,
       nama_lengkap: data.name,
+      institusi: data.institution || 'UNU Yogyakarta',
+      jurusan_prodi: data.studyProgram || data.faculty || '-',
+      angkatan_semester: data.batch || '2025',
       email: data.email,
-      whatsapp: data.phone,
-      prodi: data.studyProgram || '-',
-      divisi_pilihan: data.division,
-      motivasi: data.motivation,
+      no_whatsapp: normalizePhone(data.phone),
+      posisi_pilihan_1_id: data.position1Id,
+      posisi_pilihan_2_id: data.position2Id || null,
+      alasan_bergabung: data.motivation || '-',
+      link_cv_portofolio: cleanOptionalUrl(data.cvLink),
+      setuju_privasi: true,
       website: ''
     });
     return res.data;
   },
-  checkRecruitmentStatus: (kodeTiket) =>
-    apiClient.get('/recruitment/status', { params: { kode_tiket: kodeTiket } }).then((r) => r.data),
-  getSettings: () => safeRequest(() => apiClient.get('/admin/settings'), null)
+  checkRecruitmentStatus: (code, email) =>
+    apiClient.post('/recruitment/status', { code, email }).then((r) => r.data),
+  getSettings: () => safeRequest(() => apiClient.get('/about'), null)
 };
 
 export const adminApi = {
@@ -301,7 +408,6 @@ export const adminApi = {
         avatar: '/logo-ec.png'
       };
     }
-    // Verify bearer token against protected be-ec dashboard endpoint
     await apiClient.get('/admin/dashboard');
     try {
       const saved = JSON.parse(sessionStorage.getItem('ec_admin_user') || 'null');
@@ -316,7 +422,10 @@ export const adminApi = {
     sessionStorage.setItem('ec_admin_user', JSON.stringify(updated));
     return updated;
   },
-  changePassword: async () => ({ success: true, message: 'Perubahan password dikelola via konfigurasi ADMIN_PASSWORD pada server backend.' }),
+  changePassword: async () => ({
+    success: true,
+    message: 'Perubahan password dikelola via konfigurasi ADMIN_PASSWORD pada server backend.'
+  }),
 
   // Dashboard
   getDashboard: async () => {
@@ -339,12 +448,17 @@ export const adminApi = {
         recentPartnerships: mockAdminStore.partnerships.slice(0, 5)
       };
     }
-    const res = await apiClient.get('/admin/dashboard');
-    const d = res.data?.data || {};
+    const [dashRes, progRes, appsRes, partRes] = await Promise.all([
+      apiClient.get('/admin/dashboard'),
+      apiClient.get('/admin/programs').catch(() => ({ data: { meta: { total: 0 } } })),
+      apiClient.get('/admin/applications', { params: { limit: 5 } }).catch(() => ({ data: { data: [] } })),
+      apiClient.get('/admin/partnerships', { params: { limit: 5 } }).catch(() => ({ data: { data: [] } }))
+    ]);
+    const d = dashRes.data?.data || {};
     return {
       counts: {
         events: d.jumlah_event ?? 0,
-        programs: 6,
+        programs: progRes.data?.meta?.total ?? progRes.data?.data?.length ?? 0,
         products: d.jumlah_produk ?? 0,
         news: d.jumlah_berita ?? 0,
         applications: d.pelamar_baru ?? 0,
@@ -356,24 +470,76 @@ export const adminApi = {
       activities: d.pengingat_berita?.perlu_pengingat
         ? [{ id: 'remind-1', text: 'Pengingat: Belum ada berita baru diterbitkan dalam 14 hari terakhir.', createdAt: new Date().toISOString() }]
         : [],
-      recentApplications: [],
+      recentApplications: (appsRes.data?.data || []).map((a) => ({
+        id: a.id,
+        name: a.nama_lengkap,
+        division: a.posisi_pilihan_1?.nama_posisi || '-',
+        status: APP_STATUS_FROM_BE[a.status_seleksi] || 'Pending'
+      })),
       recentRegistrations: [],
-      recentPartnerships: []
+      recentPartnerships: (partRes.data?.data || []).map((p) => ({
+        id: p.id,
+        name: p.nama,
+        company: p.institusi,
+        status: PARTNER_STATUS_FROM_BE[p.status] || 'New'
+      }))
     };
   },
 
   // About
-  getAbout: async () => (isDemoMode() ? mockAdminStore.about : (await apiClient.get('/about')).data.data),
+  getAbout: async () => {
+    if (isDemoMode()) return mockAdminStore.about;
+    const res = await apiClient.get('/admin/settings');
+    const d = res.data?.data || {};
+    return {
+      ...mockAdminStore.about,
+      tagline: d.tagline || mockAdminStore.about.tagline,
+      introduction: d.deskripsi_singkat || mockAdminStore.about.introduction,
+      vision: d.visi || mockAdminStore.about.vision,
+      mission: Array.isArray(d.misi) && d.misi.length ? d.misi.map((m) => m.teks_misi) : mockAdminStore.about.mission,
+      _rawMisi: d.misi || [],
+      _rawOutput: d.output || [],
+      wa_katalog_default: d.wa_katalog_default || null
+    };
+  },
   saveAbout: async (payload) => {
     if (isDemoMode()) {
       mockAdminStore.about = { ...mockAdminStore.about, ...payload };
       return mockAdminStore.about;
     }
-    return (await apiClient.put('/admin/settings', payload)).data.data;
+    const current = (await apiClient.get('/admin/settings')).data?.data || {};
+    const missionList = Array.isArray(payload.mission) ? payload.mission.filter((m) => String(m).trim()) : [];
+    const res = await apiClient.put('/admin/settings', {
+      tagline: payload.tagline || current.tagline,
+      visi: payload.vision || payload.visi || current.visi,
+      deskripsi_singkat: payload.introduction || payload.deskripsi_singkat || current.deskripsi_singkat,
+      wa_katalog_default: current.wa_katalog_default ?? null,
+      misi: missionList.map((text, idx) => ({
+        teks_misi: text,
+        gambar_url: null,
+        urutan: idx + 1
+      })),
+      output: (current.output || []).map((o, idx) => ({
+        id: o.id,
+        judul: o.judul,
+        deskripsi: o.deskripsi,
+        gambar_url: o.gambar_url || null,
+        tahun: o.tahun,
+        urutan: o.urutan ?? idx + 1
+      }))
+    });
+    const d = res.data?.data || {};
+    return {
+      ...payload,
+      tagline: d.tagline,
+      introduction: d.deskripsi_singkat,
+      vision: d.visi,
+      mission: Array.isArray(d.misi) ? d.misi.map((m) => m.teks_misi) : missionList
+    };
   },
 
   // Homepage
-  getHomepage: async () => (isDemoMode() ? mockAdminStore.homepage : mockAdminStore.homepage),
+  getHomepage: async () => mockAdminStore.homepage,
   saveHomepage: async (payload) => {
     mockAdminStore.homepage = { ...mockAdminStore.homepage, ...payload };
     return mockAdminStore.homepage;
@@ -382,7 +548,7 @@ export const adminApi = {
   // Programs
   getPrograms: async () => {
     if (isDemoMode()) return [...mockAdminStore.programs];
-    const res = await apiClient.get('/admin/programs');
+    const res = await apiClient.get('/admin/programs', { params: { limit: 100 } });
     return (res.data?.data || []).map(normalizeProgram);
   },
   createProgram: async (payload) => {
@@ -395,10 +561,10 @@ export const adminApi = {
       nama: payload.name,
       slug: payload.slug || undefined,
       kategori: payload.category,
-      deskripsi_singkat: payload.shortDesc,
-      deskripsi_lengkap: payload.fullDesc,
-      foto_cover: payload.image || undefined,
-      status_aktif: payload.status === 'active'
+      deskripsi: payload.fullDesc || payload.shortDesc || payload.name,
+      foto_cover: cleanOptionalUrl(payload.image),
+      galeri: [],
+      status_aktif: payload.status !== 'inactive'
     });
     return normalizeProgram(res.data.data);
   },
@@ -410,10 +576,9 @@ export const adminApi = {
     const res = await apiClient.patch(`/admin/programs/${id}`, {
       nama: payload.name,
       kategori: payload.category,
-      deskripsi_singkat: payload.shortDesc,
-      deskripsi_lengkap: payload.fullDesc,
-      foto_cover: payload.image || undefined,
-      status_aktif: payload.status === 'active'
+      deskripsi: payload.fullDesc || payload.shortDesc || payload.name,
+      foto_cover: cleanOptionalUrl(payload.image),
+      status_aktif: payload.status !== 'inactive'
     });
     return normalizeProgram(res.data.data);
   },
@@ -428,7 +593,7 @@ export const adminApi = {
   // Events
   getEvents: async () => {
     if (isDemoMode()) return [...mockAdminStore.events];
-    const res = await apiClient.get('/admin/events');
+    const res = await apiClient.get('/admin/events', { params: { limit: 100 } });
     return (res.data?.data || []).map(normalizeEvent);
   },
   createEvent: async (payload) => {
@@ -437,20 +602,21 @@ export const adminApi = {
       mockAdminStore.events.unshift(item);
       return item;
     }
-    const startIso = `${payload.date || new Date().toISOString().slice(0, 10)}T${payload.startTime || '09:00'}:00.000Z`;
-    const endIso = `${payload.date || new Date().toISOString().slice(0, 10)}T${payload.endTime || '12:00'}:00.000Z`;
+    const dateStr = payload.date || new Date().toISOString().slice(0, 10);
+    const startIso = new Date(`${dateStr}T${payload.startTime || '09:00'}:00.000Z`).toISOString();
+    let endIso = new Date(`${dateStr}T${payload.endTime || '12:00'}:00.000Z`).toISOString();
+    if (endIso <= startIso) {
+      endIso = new Date(new Date(startIso).getTime() + 3 * 3600 * 1000).toISOString();
+    }
     const res = await apiClient.post('/admin/events', {
       judul: payload.name,
-      kategori: payload.category,
-      ringkasan: payload.shortDesc,
-      deskripsi: payload.fullDesc,
-      foto_cover: payload.poster || undefined,
+      slug: payload.slug || undefined,
+      deskripsi: payload.fullDesc || payload.shortDesc || payload.name,
+      foto_cover: cleanOptionalUrl(payload.poster),
       tanggal_mulai: startIso,
       tanggal_selesai: endIso,
       batas_daftar: startIso,
-      lokasi: payload.location,
       kuota: Number(payload.quota) || 100,
-      pendaftaran_dibuka: payload.registrationStatus === 'open',
       status_aktif: payload.displayOnHomepage !== false
     });
     return normalizeEvent(res.data.data);
@@ -460,17 +626,24 @@ export const adminApi = {
       mockAdminStore.events = mockAdminStore.events.map((e) => (e.id === id ? { ...e, ...payload, id } : e));
       return mockAdminStore.events.find((e) => e.id === id);
     }
-    const res = await apiClient.patch(`/admin/events/${id}`, {
+    const body = {
       judul: payload.name,
-      kategori: payload.category,
-      ringkasan: payload.shortDesc,
-      deskripsi: payload.fullDesc,
-      foto_cover: payload.poster || undefined,
-      lokasi: payload.location,
+      deskripsi: payload.fullDesc || payload.shortDesc || payload.name,
+      foto_cover: cleanOptionalUrl(payload.poster),
       kuota: Number(payload.quota) || 100,
-      pendaftaran_dibuka: payload.registrationStatus === 'open',
       status_aktif: payload.displayOnHomepage !== false
-    });
+    };
+    if (payload.date) {
+      const startIso = new Date(`${payload.date}T${payload.startTime || '09:00'}:00.000Z`).toISOString();
+      let endIso = new Date(`${payload.date}T${payload.endTime || '12:00'}:00.000Z`).toISOString();
+      if (endIso <= startIso) {
+        endIso = new Date(new Date(startIso).getTime() + 3 * 3600 * 1000).toISOString();
+      }
+      body.tanggal_mulai = startIso;
+      body.tanggal_selesai = endIso;
+      body.batas_daftar = startIso;
+    }
+    const res = await apiClient.patch(`/admin/events/${id}`, body);
     return normalizeEvent(res.data.data);
   },
   deleteEvent: async (id) => {
@@ -488,18 +661,18 @@ export const adminApi = {
     const allRegs = [];
     for (const ev of evts.slice(0, 10)) {
       try {
-        const res = await apiClient.get(`/admin/events/${ev.id}/registrations`);
+        const res = await apiClient.get(`/admin/events/${ev.id}/registrations`, { params: { limit: 100 } });
         for (const r of res.data?.data || []) {
           allRegs.push({
             id: r.id,
             eventId: ev.id,
             eventName: ev.name,
-            ticketCode: r.kode_tiket || r.id,
-            name: r.nama_lengkap,
+            ticketCode: r.id.slice(0, 8).toUpperCase(),
+            name: r.nama,
             email: r.email,
-            whatsapp: r.whatsapp,
-            institution: r.instansi,
-            status: r.status_kehadiran || 'Pending',
+            whatsapp: r.no_whatsapp,
+            institution: r.institusi,
+            status: 'Confirmed',
             createdAt: r.created_at
           });
         }
@@ -521,7 +694,7 @@ export const adminApi = {
   // Products
   getProducts: async () => {
     if (isDemoMode()) return [...mockAdminStore.products];
-    const res = await apiClient.get('/admin/products');
+    const res = await apiClient.get('/admin/products', { params: { limit: 100 } });
     return (res.data?.data || []).map(normalizeProduct);
   },
   createProduct: async (payload) => {
@@ -532,13 +705,15 @@ export const adminApi = {
     }
     const res = await apiClient.post('/admin/products', {
       nama: payload.name,
+      slug: payload.slug || undefined,
       kategori: payload.category,
-      deskripsi: payload.description,
-      foto_cover: payload.image || undefined,
+      deskripsi: payload.description || payload.name,
+      foto_cover: cleanOptionalUrl(payload.image),
+      galeri: [],
       harga: Number(payload.price) || 0,
       status_stok: payload.availability === 'Out of Stock' ? 'habis' : 'tersedia',
-      link_wa: payload.whatsappLink || undefined,
-      link_shopee: payload.marketplaceLink || undefined,
+      no_whatsapp: normalizePhone(payload.whatsappLink),
+      link_shopee: cleanOptionalUrl(payload.marketplaceLink),
       unggulan: Boolean(payload.featured),
       status_tampil: true
     });
@@ -552,12 +727,12 @@ export const adminApi = {
     const res = await apiClient.patch(`/admin/products/${id}`, {
       nama: payload.name,
       kategori: payload.category,
-      deskripsi: payload.description,
-      foto_cover: payload.image || undefined,
+      deskripsi: payload.description || payload.name,
+      foto_cover: cleanOptionalUrl(payload.image),
       harga: Number(payload.price) || 0,
       status_stok: payload.availability === 'Out of Stock' ? 'habis' : 'tersedia',
-      link_wa: payload.whatsappLink || undefined,
-      link_shopee: payload.marketplaceLink || undefined,
+      no_whatsapp: normalizePhone(payload.whatsappLink),
+      link_shopee: cleanOptionalUrl(payload.marketplaceLink),
       unggulan: Boolean(payload.featured)
     });
     return normalizeProduct(res.data.data);
@@ -573,7 +748,7 @@ export const adminApi = {
   // News
   getNews: async () => {
     if (isDemoMode()) return [...mockAdminStore.news];
-    const res = await apiClient.get('/admin/news');
+    const res = await apiClient.get('/admin/news', { params: { limit: 100 } });
     return (res.data?.data || []).map(normalizeNews);
   },
   createNews: async (payload) => {
@@ -584,10 +759,10 @@ export const adminApi = {
     }
     const res = await apiClient.post('/admin/news', {
       judul: payload.title,
+      slug: payload.slug || undefined,
       kategori: payload.category,
-      gambar_sampul: payload.thumbnail || undefined,
-      ringkasan: payload.shortDesc,
-      isi: payload.content,
+      gambar_sampul: cleanOptionalUrl(payload.thumbnail),
+      konten: payload.content || payload.shortDesc || payload.title,
       status: String(payload.status || 'draft').toLowerCase()
     });
     return normalizeNews(res.data.data);
@@ -600,9 +775,8 @@ export const adminApi = {
     const res = await apiClient.patch(`/admin/news/${id}`, {
       judul: payload.title,
       kategori: payload.category,
-      gambar_sampul: payload.thumbnail || undefined,
-      ringkasan: payload.shortDesc,
-      isi: payload.content,
+      gambar_sampul: cleanOptionalUrl(payload.thumbnail),
+      konten: payload.content || payload.shortDesc || payload.title,
       status: String(payload.status || 'draft').toLowerCase()
     });
     return normalizeNews(res.data.data);
@@ -618,7 +792,7 @@ export const adminApi = {
   // Achievements
   getAchievements: async () => {
     if (isDemoMode()) return [...mockAdminStore.achievements];
-    const res = await apiClient.get('/admin/achievements');
+    const res = await apiClient.get('/admin/achievements', { params: { limit: 100 } });
     return (res.data?.data || []).map(normalizeAchievement);
   },
   createAchievement: async (payload) => {
@@ -630,10 +804,11 @@ export const adminApi = {
     const res = await apiClient.post('/admin/achievements', {
       judul: payload.title,
       tipe: payload.category === 'Works & Creations' ? 'karya' : 'prestasi',
-      deskripsi: payload.description,
+      deskripsi: payload.description || payload.title,
       tahun: Number(payload.year) || new Date().getFullYear(),
-      gambar: payload.image || undefined,
-      nama_anggota: payload.documentation
+      gambar: cleanOptionalUrl(payload.image),
+      link_eksternal: cleanOptionalUrl(payload.externalLink),
+      nama_anggota: payload.documentation || 'Tim EC UNU Yogyakarta'
     });
     return normalizeAchievement(res.data.data);
   },
@@ -645,10 +820,11 @@ export const adminApi = {
     const res = await apiClient.patch(`/admin/achievements/${id}`, {
       judul: payload.title,
       tipe: payload.category === 'Works & Creations' ? 'karya' : 'prestasi',
-      deskripsi: payload.description,
+      deskripsi: payload.description || payload.title,
       tahun: Number(payload.year) || new Date().getFullYear(),
-      gambar: payload.image || undefined,
-      nama_anggota: payload.documentation
+      gambar: cleanOptionalUrl(payload.image),
+      link_eksternal: cleanOptionalUrl(payload.externalLink),
+      nama_anggota: payload.documentation || 'Tim EC UNU Yogyakarta'
     });
     return normalizeAchievement(res.data.data);
   },
@@ -663,7 +839,7 @@ export const adminApi = {
   // Partners
   getPartners: async () => {
     if (isDemoMode()) return [...mockAdminStore.partners];
-    const res = await apiClient.get('/admin/partners');
+    const res = await apiClient.get('/admin/partners', { params: { limit: 100 } });
     return (res.data?.data || []).map(normalizePartner);
   },
   createPartner: async (payload) => {
@@ -674,10 +850,9 @@ export const adminApi = {
     }
     const res = await apiClient.post('/admin/partners', {
       nama_mitra: payload.name,
-      logo_url: payload.logo || undefined,
-      tier: payload.category,
-      deskripsi: payload.description,
-      website_url: payload.websiteUrl || undefined,
+      logo_url: cleanOptionalUrl(payload.logo) || 'https://placehold.co/200x80?text=Partner',
+      tier: payload.category || null,
+      website_url: cleanOptionalUrl(payload.websiteUrl),
       status_tampil: payload.displayStatus !== 'hidden'
     });
     return normalizePartner(res.data.data);
@@ -689,10 +864,9 @@ export const adminApi = {
     }
     const res = await apiClient.patch(`/admin/partners/${id}`, {
       nama_mitra: payload.name,
-      logo_url: payload.logo || undefined,
-      tier: payload.category,
-      deskripsi: payload.description,
-      website_url: payload.websiteUrl || undefined,
+      logo_url: cleanOptionalUrl(payload.logo) || 'https://placehold.co/200x80?text=Partner',
+      tier: payload.category || null,
+      website_url: cleanOptionalUrl(payload.websiteUrl),
       status_tampil: payload.displayStatus !== 'hidden'
     });
     return normalizePartner(res.data.data);
@@ -710,44 +884,71 @@ export const adminApi = {
     if (isDemoMode()) return mockAdminStore.recruitment;
     const res = await apiClient.get('/admin/recruitments');
     const latest = (res.data?.data || [])[0];
-    if (!latest) return mockAdminStore.recruitment;
+    if (!latest) return { ...mockAdminStore.recruitment, id: null };
     return {
       id: latest.id,
       periode: latest.judul,
+      description: latest.deskripsi,
       isOpen: latest.status === 'dibuka',
       startDate: latest.tanggal_buka ? String(latest.tanggal_buka).slice(0, 10) : '',
       endDate: latest.tanggal_tutup ? String(latest.tanggal_tutup).slice(0, 10) : '',
-      requirements: mockAdminStore.recruitment.requirements,
-      divisions: mockAdminStore.recruitment.divisions
+      requirements: Array.isArray(latest.syarat_umum) ? latest.syarat_umum : mockAdminStore.recruitment.requirements,
+      divisions: Array.isArray(latest.posisi) && latest.posisi.length
+        ? latest.posisi.map((p) => p.nama_posisi)
+        : mockAdminStore.recruitment.divisions,
+      _rawPosisi: latest.posisi || [],
+      applicantsCount: latest.jumlah_pelamar ?? 0
     };
   },
   saveRecruitment: async (payload) => {
-    if (isDemoMode() || !payload.id) {
+    if (isDemoMode()) {
       mockAdminStore.recruitment = { ...mockAdminStore.recruitment, ...payload };
       return mockAdminStore.recruitment;
     }
-    return (
-      await apiClient.patch(`/admin/recruitments/${payload.id}`, {
-        judul: payload.periode,
+    const startIso = `${payload.startDate || new Date().toISOString().slice(0, 10)}T00:00:00.000Z`;
+    const endIso = `${payload.endDate || new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)}T23:59:59.000Z`;
+    if (!payload.id) {
+      const posisi = (payload.divisions || ['Business Development']).map((name) => ({
+        nama_posisi: name,
+        deskripsi_tugas: `Bergabung dan berkontribusi di divisi ${name}.`,
+        syarat_khusus: 'Mahasiswa aktif UNU Yogyakarta.',
+        status_buka: true
+      }));
+      const res = await apiClient.post('/admin/recruitments', {
+        judul: payload.periode || 'Open Recruitment',
+        deskripsi: payload.description || 'Open Recruitment Anggota Baru Entrepreneurs Club UNU Yogyakarta.',
+        tanggal_buka: startIso,
+        tanggal_tutup: endIso,
         status: payload.isOpen ? 'dibuka' : 'ditutup',
-        tanggal_buka: payload.startDate ? `${payload.startDate}T00:00:00.000Z` : undefined,
-        tanggal_tutup: payload.endDate ? `${payload.endDate}T23:59:59.000Z` : undefined
-      })
-    ).data.data;
+        syarat_umum: (payload.requirements || ['Mahasiswa aktif UNU Yogyakarta']).filter(Boolean),
+        tahapan_seleksi: [{ nama: 'Seleksi Berkas & Wawancara' }],
+        kontak_panitia: {},
+        posisi
+      });
+      return { ...payload, id: res.data.data.id };
+    }
+    const res = await apiClient.patch(`/admin/recruitments/${payload.id}`, {
+      judul: payload.periode,
+      status: payload.isOpen ? 'dibuka' : 'ditutup',
+      tanggal_buka: startIso,
+      tanggal_tutup: endIso,
+      syarat_umum: (payload.requirements || []).filter(Boolean)
+    });
+    return { ...payload, id: res.data.data.id };
   },
   getApplications: async () => {
     if (isDemoMode()) return [...mockAdminStore.applications];
-    const res = await apiClient.get('/admin/applications');
+    const res = await apiClient.get('/admin/applications', { params: { limit: 100 } });
     return (res.data?.data || []).map((a) => ({
       id: a.id,
-      ticketCode: a.kode_tiket,
+      ticketCode: a.kode_pendaftaran,
       name: a.nama_lengkap,
       email: a.email,
-      whatsapp: a.whatsapp,
-      studyProgram: a.prodi,
-      division: a.divisi_pilihan,
-      motivation: a.motivasi,
-      status: a.status_seleksi,
+      whatsapp: a.no_whatsapp,
+      studyProgram: a.jurusan_prodi,
+      division: a.posisi_pilihan_1?.nama_posisi || '-',
+      motivation: a.alasan_bergabung,
+      status: APP_STATUS_FROM_BE[a.status_seleksi] || 'Pending',
       adminNotes: a.catatan_admin || '',
       createdAt: a.created_at
     }));
@@ -760,8 +961,8 @@ export const adminApi = {
     return (
       await apiClient.patch('/admin/applications', {
         ids: [id],
-        status_seleksi: payload.status,
-        catatan_admin: payload.adminNotes
+        status_seleksi: APP_STATUS_TO_BE[payload.status] || 'terkirim',
+        catatan_admin: payload.adminNotes ?? null
       })
     ).data.data;
   },
@@ -773,16 +974,16 @@ export const adminApi = {
   // Partnerships / Messages
   getPartnerships: async () => {
     if (isDemoMode()) return [...mockAdminStore.partnerships];
-    const res = await apiClient.get('/admin/partnerships');
+    const res = await apiClient.get('/admin/partnerships', { params: { limit: 100 } });
     return (res.data?.data || []).map((p) => ({
       id: p.id,
-      name: p.nama_pic,
-      company: p.nama_instansi,
-      email: p.email_pic,
-      whatsapp: p.whatsapp_pic,
-      partnershipType: p.jenis_kerja_sama,
+      name: p.nama,
+      company: p.institusi,
+      email: p.email,
+      whatsapp: p.no_whatsapp,
+      partnershipType: p.jenis_kerjasama,
       message: p.pesan,
-      status: p.status,
+      status: PARTNER_STATUS_FROM_BE[p.status] || 'New',
       createdAt: p.created_at
     }));
   },
@@ -794,7 +995,7 @@ export const adminApi = {
     return (
       await apiClient.patch('/admin/partnerships', {
         ids: [id],
-        status: payload.status
+        status: PARTNER_STATUS_TO_BE[payload.status] || 'baru'
       })
     ).data.data;
   },
@@ -823,7 +1024,7 @@ export const adminApi = {
       mockAdminStore.media.unshift(item);
       return item;
     }
-    return { id: `med-${Date.now()}`, url: payload.dataBase64 };
+    throw new Error('File gambar tidak ditemukan.');
   },
   renameMedia: async (id, name) => {
     mockAdminStore.media = mockAdminStore.media.map((m) => (m.id === id ? { ...m, name } : m));
@@ -835,13 +1036,43 @@ export const adminApi = {
   },
 
   // Settings
-  getSettings: async () => (isDemoMode() ? mockAdminStore.settings : (await apiClient.get('/admin/settings')).data.data),
+  getSettings: async () => {
+    if (isDemoMode()) return mockAdminStore.settings;
+    const res = await apiClient.get('/admin/settings');
+    const d = res.data?.data || {};
+    return {
+      ...mockAdminStore.settings,
+      whatsapp: d.wa_katalog_default || mockAdminStore.settings.whatsapp,
+      websiteDescription: d.deskripsi_singkat || mockAdminStore.settings.websiteDescription
+    };
+  },
   saveSettings: async (payload) => {
+    mockAdminStore.settings = { ...mockAdminStore.settings, ...payload };
     if (isDemoMode()) {
-      mockAdminStore.settings = { ...mockAdminStore.settings, ...payload };
       return mockAdminStore.settings;
     }
-    return (await apiClient.put('/admin/settings', payload)).data.data;
+    const current = (await apiClient.get('/admin/settings')).data?.data || {};
+    await apiClient.put('/admin/settings', {
+      tagline: current.tagline,
+      visi: current.visi,
+      deskripsi_singkat: payload.websiteDescription || current.deskripsi_singkat,
+      wa_katalog_default: normalizePhone(payload.whatsapp) ?? current.wa_katalog_default ?? null,
+      misi: (current.misi || []).map((m, idx) => ({
+        id: m.id,
+        teks_misi: m.teks_misi,
+        gambar_url: m.gambar_url || null,
+        urutan: m.urutan ?? idx + 1
+      })),
+      output: (current.output || []).map((o, idx) => ({
+        id: o.id,
+        judul: o.judul,
+        deskripsi: o.deskripsi,
+        gambar_url: o.gambar_url || null,
+        tahun: o.tahun,
+        urutan: o.urutan ?? idx + 1
+      }))
+    });
+    return mockAdminStore.settings;
   }
 };
 

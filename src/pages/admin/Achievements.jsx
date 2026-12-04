@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { useContent } from '../../context/ContentContext';
 import { DataTable, Modal, ConfirmDialog, ImageField, Toast } from '../../components/admin/AdminUI';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
@@ -70,8 +70,8 @@ const Achievements = () => {
       setModalOpen(false);
       await load();
       await refreshContent();
-    } catch {
-      setToast({ type: 'error', message: 'Gagal menyimpan pencapaian.' });
+    } catch (err) {
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal menyimpan pencapaian.') });
     } finally {
       setSaving(false);
     }
@@ -216,7 +216,7 @@ const Achievements = () => {
             <input type="text" className="ec-admin-input" value={form.documentation} onChange={(e) => setForm({ ...form, documentation: e.target.value })} />
           </div>
 
-          <ImageField label="Gambar" value={form.image} onChange={(url) => setForm({ ...form, image: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+          <ImageField label="Gambar" folder="achievement" value={form.image} onChange={(url) => setForm({ ...form, image: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#043e2e', cursor: 'pointer' }}>
             <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} style={{ accentColor: '#059669' }} />

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { X, Search, ChevronLeft, ChevronRight, Upload, Image as ImageIcon, AlertTriangle, CheckCircle2 } from 'lucide-react';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 
 export const StatusBadge = ({ status }) => {
   const s = String(status || '').toLowerCase();
@@ -76,7 +76,7 @@ export const ConfirmDialog = ({ open, title, message, confirmLabel = 'Hapus', on
   </Modal>
 );
 
-export const ImageField = ({ label, value, onChange, onError }) => {
+export const ImageField = ({ label, value, onChange, onError, folder = 'lainnya' }) => {
   const [pickerOpen, setPickerOpen] = useState(false);
   const [mediaList, setMediaList] = useState([]);
   const [uploading, setUploading] = useState(false);
@@ -98,8 +98,8 @@ export const ImageField = ({ label, value, onChange, onError }) => {
       onError?.('Format gambar harus PNG, JPG, atau WEBP.');
       return;
     }
-    if (file.size > 5 * 1024 * 1024) {
-      onError?.('Ukuran maksimal gambar adalah 5MB.');
+    if (file.size > 2 * 1024 * 1024) {
+      onError?.('Ukuran maksimal gambar adalah 2MB.');
       return;
     }
     setUploading(true);
@@ -112,7 +112,7 @@ export const ImageField = ({ label, value, onChange, onError }) => {
       });
       const uploaded = await adminApi.uploadMedia({
         file,
-        folder: 'lainnya',
+        folder,
         filename: file.name,
         name: file.name.replace(/\.[^.]+$/, ''),
         mimeType: file.type,
@@ -120,7 +120,7 @@ export const ImageField = ({ label, value, onChange, onError }) => {
       });
       onChange(uploaded.url);
     } catch (err) {
-      onError?.(err?.response?.data?.error?.message || 'Gagal mengunggah gambar.');
+      onError?.(extractErrorMessage(err, 'Gagal mengunggah gambar.'));
     } finally {
       setUploading(false);
     }

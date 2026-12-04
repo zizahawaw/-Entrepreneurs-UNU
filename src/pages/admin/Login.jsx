@@ -5,7 +5,7 @@ import { Eye, EyeOff, Lock, Mail, ArrowRight, ArrowLeft } from 'lucide-react';
 import '../../styles/admin.css';
 
 const Login = () => {
-  const { isAuthenticated, login, enterDemoMode } = useAuth();
+  const { isAuthenticated, login } = useAuth();
   const navigate = useNavigate();
 
   const [email, setEmail] = useState('');
@@ -165,23 +165,6 @@ const Login = () => {
             <ArrowRight size={16} />
           </button>
         </form>
-
-        <div style={{ marginTop: 18, paddingTop: 18, borderTop: '1px solid rgba(5,150,105,0.12)', textAlign: 'center' }}>
-          <button
-            type="button"
-            onClick={async () => {
-              await enterDemoMode();
-              navigate('/admin/dashboard', { replace: true });
-            }}
-            className="ec-admin-btn ec-admin-btn-secondary"
-            style={{ width: '100%', padding: '10px 16px', fontSize: 13 }}
-          >
-            Masuk Mode Preview (Data Dummy Frontend)
-          </button>
-          <p style={{ fontSize: 11.5, color: '#6b857c', marginTop: 8, lineHeight: 1.5, marginBottom: 0 }}>
-            Gunakan mode ini jika server backend belum dijalankan. Perubahan hanya tersimpan sementara di browser.
-          </p>
-        </div>
       </div>
 
       <Link

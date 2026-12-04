@@ -1,7 +1,8 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
-import { galleryData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   Target,
   Compass,
@@ -16,6 +17,17 @@ import {
 const About = () => {
   const { lang } = useLanguage();
   const t = translations[lang];
+  const [liveAbout, setLiveAbout] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+    api.getAbout().then((res) => {
+      if (active && res && !res.isFallback && res.data) {
+        setLiveAbout(res.data);
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const values = [
     {
@@ -91,9 +103,9 @@ const About = () => {
                 {lang === 'id' ? 'Mengenal Lebih Dekat Entrepreneurs Club' : 'Getting to Know Entrepreneurs Club'}
               </h2>
               <p style={{ fontSize: 16, color: 'var(--ec-slate)', lineHeight: 1.8, marginBottom: 20 }}>
-                {lang === 'id'
+                {liveAbout?.deskripsi_singkat || (lang === 'id'
                   ? 'Entrepreneurs Club (EC) adalah organisasi kemahasiswaan berbasis minat dan bakat kewirausahaan di Universitas Nahdlatul Ulama Yogyakarta. Kami hadir sebagai inkubator ide kreatif, ruang bertukar wawasan, dan jembatan kolaborasi bagi mahasiswa yang ingin membangun dan menguji model bisnis nyata.'
-                  : 'Entrepreneurs Club (EC) is a student-led entrepreneurship organization at Universitas Nahdlatul Ulama Yogyakarta. We serve as an incubator for creative ideas, a knowledge exchange hub, and a collaborative launchpad for students seeking to build and test viable business models.'}
+                  : 'Entrepreneurs Club (EC) is a student-led entrepreneurship organization at Universitas Nahdlatul Ulama Yogyakarta. We serve as an incubator for creative ideas, a knowledge exchange hub, and a collaborative launchpad for students seeking to build and test viable business models.')}
               </p>
               <p style={{ fontSize: 15, color: 'var(--ec-muted)', lineHeight: 1.8, marginBottom: 28 }}>
                 {lang === 'id'
@@ -145,9 +157,9 @@ const About = () => {
                 {lang === 'id' ? 'Visi Organisasi' : 'Our Vision'}
               </h3>
               <p style={{ fontSize: 16, color: 'var(--ec-slate)', lineHeight: 1.8 }}>
-                {lang === 'id'
+                {liveAbout?.visi || (lang === 'id'
                   ? 'Menjadi komunitas kewirausahaan mahasiswa unggul, berdaya saing, berintegritas, dan inovatif yang mampu melahirkan wirausahawan muda berkarakter serta berkontribusi nyata bagi perekonomian masyarakat.'
-                  : 'To become a premier, competitive, high-integrity, and innovative student entrepreneurship community that fosters principled young founders contributing meaningfully to the economy.'}
+                  : 'To become a premier, competitive, high-integrity, and innovative student entrepreneurship community that fosters principled young founders contributing meaningfully to the economy.')}
               </p>
             </div>
 
@@ -160,22 +172,33 @@ const About = () => {
                 {lang === 'id' ? 'Misi Organisasi' : 'Our Mission'}
               </h3>
               <ul style={{ listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
-                  <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
-                  <span>{lang === 'id' ? 'Menumbuhkan pola pikir dan minat berwirausaha di kalangan mahasiswa UNU Yogyakarta.' : 'Nurturing entrepreneurial mindsets and interest among UNU Yogyakarta students.'}</span>
-                </li>
-                <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
-                  <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
-                  <span>{lang === 'id' ? 'Menyelenggarakan pelatihan, workshop, dan mentoring bisnis secara aplikatif dan berkala.' : 'Organizing regular, highly applicable business training, workshops, and mentorship.'}</span>
-                </li>
-                <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
-                  <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
-                  <span>{lang === 'id' ? 'Mengembangkan unit usaha mahasiswa yang berkelanjutan melalui konsinyasi, café, dan layanan kreatif.' : 'Developing sustainable student ventures across consignment, café, and creative services.'}</span>
-                </li>
-                <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
-                  <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
-                  <span>{lang === 'id' ? 'Membangun jejaring kemitraan strategis dengan institusi, inkubator, UMKM, dan industri.' : 'Building strategic partnerships with institutions, incubators, MSMEs, and industry leaders.'}</span>
-                </li>
+                {Array.isArray(liveAbout?.misi) && liveAbout.misi.length > 0 ? (
+                  liveAbout.misi.map((m) => (
+                    <li key={m.id} style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
+                      <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{m.teks_misi}</span>
+                    </li>
+                  ))
+                ) : (
+                  <>
+                    <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
+                      <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{lang === 'id' ? 'Menumbuhkan pola pikir dan minat berwirausaha di kalangan mahasiswa UNU Yogyakarta.' : 'Nurturing entrepreneurial mindsets and interest among UNU Yogyakarta students.'}</span>
+                    </li>
+                    <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
+                      <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{lang === 'id' ? 'Menyelenggarakan pelatihan, workshop, dan mentoring bisnis secara aplikatif dan berkala.' : 'Organizing regular, highly applicable business training, workshops, and mentorship.'}</span>
+                    </li>
+                    <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
+                      <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{lang === 'id' ? 'Mengembangkan unit usaha mahasiswa yang berkelanjutan melalui konsinyasi, café, dan layanan kreatif.' : 'Developing sustainable student ventures across consignment, café, and creative services.'}</span>
+                    </li>
+                    <li style={{ display: 'flex', gap: 10, fontSize: 14.5, color: 'var(--ec-slate)', lineHeight: 1.6 }}>
+                      <CheckCircle2 size={18} color="#059669" style={{ flexShrink: 0, marginTop: 3 }} />
+                      <span>{lang === 'id' ? 'Membangun jejaring kemitraan strategis dengan institusi, inkubator, UMKM, dan industri.' : 'Building strategic partnerships with institutions, incubators, MSMEs, and industry leaders.'}</span>
+                    </li>
+                  </>
+                )}
               </ul>
             </div>
           </div>
@@ -304,12 +327,12 @@ const About = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
-            {galleryData.slice(0, 4).map((item) => (
+            {(liveAbout?.output || []).filter((item) => item.gambar_url).slice(0, 4).map((item) => (
               <div key={item.id} style={{ borderRadius: 0, overflow: 'hidden', height: 220, position: 'relative' }}>
-                <img src={item.image} alt="Dokumentasi EC" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={item.gambar_url} alt={item.judul} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <div style={{ position: 'absolute', bottom: 0, insetInline: 0, background: 'linear-gradient(0deg, rgba(7, 46, 37, 0.9) 0%, transparent 100%)', padding: 16, color: '#fff' }}>
-                  <div style={{ fontSize: 14, fontWeight: 700 }}>{lang === 'id' ? item.title.id : item.title.en}</div>
-                  <div style={{ fontSize: 12, color: '#34d399' }}>{item.category}</div>
+                  <div style={{ fontSize: 14, fontWeight: 700 }}>{item.judul}</div>
+                  <div style={{ fontSize: 12, color: '#34d399' }}>{item.tahun}</div>
                 </div>
               </div>
             ))}

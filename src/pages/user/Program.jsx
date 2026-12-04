@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
-import { programsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   CheckCircle2,
   ArrowRight,
@@ -13,6 +13,29 @@ const Program = () => {
   const { lang } = useLanguage();
   const t = translations[lang];
   const [selectedCategory, setSelectedCategory] = useState('all');
+  const [programsList, setProgramsList] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getPrograms().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setProgramsList(res.data.map((p, idx) => ({
+          id: p.id,
+          slug: p.slug,
+          number: `0${idx + 1}`,
+          name: p.name,
+          nameEn: p.name,
+          category: p.category || 'Program',
+          categoryEn: p.category || 'Program',
+          desc: p.fullDesc || p.shortDesc || '',
+          descEn: p.fullDesc || p.shortDesc || '',
+          image: p.image || '',
+          highlights: []
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const categories = [
     { key: 'all', label: lang === 'id' ? 'Semua Kategori' : 'All Categories' },
@@ -23,7 +46,7 @@ const Program = () => {
     { key: 'creative', label: lang === 'id' ? 'Industri Kreatif' : 'Creative Industry' }
   ];
 
-  const filteredPrograms = programsData.filter((prog) => {
+  const filteredPrograms = programsList.filter((prog) => {
     if (selectedCategory === 'all') return true;
     if (selectedCategory === 'retail') return prog.category.includes('Retail');
     if (selectedCategory === 'marketing') return prog.category.includes('Marketing');

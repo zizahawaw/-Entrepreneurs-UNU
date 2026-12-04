@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { useContent } from '../../context/ContentContext';
 import { DataTable, Modal, ConfirmDialog, StatusBadge, ImageField, Toast } from '../../components/admin/AdminUI';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
@@ -70,8 +70,8 @@ const Partners = () => {
       setModalOpen(false);
       await load();
       await refreshContent();
-    } catch {
-      setToast({ type: 'error', message: 'Gagal menyimpan data mitra.' });
+    } catch (err) {
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal menyimpan data mitra.') });
     } finally {
       setSaving(false);
     }
@@ -214,7 +214,7 @@ const Partners = () => {
             <input type="text" className="ec-admin-input" placeholder="https://..." value={form.websiteUrl} onChange={(e) => setForm({ ...form, websiteUrl: e.target.value })} />
           </div>
 
-          <ImageField label="Logo Mitra" value={form.logo} onChange={(url) => setForm({ ...form, logo: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+          <ImageField label="Logo Mitra" folder="mitra" value={form.logo} onChange={(url) => setForm({ ...form, logo: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
         </form>
       </Modal>
 

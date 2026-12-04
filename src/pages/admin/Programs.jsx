@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { useContent } from '../../context/ContentContext';
 import { DataTable, Modal, ConfirmDialog, StatusBadge, ImageField, Toast } from '../../components/admin/AdminUI';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
@@ -103,8 +103,8 @@ const Programs = () => {
       setModalOpen(false);
       await load();
       await refreshContent();
-    } catch {
-      setToast({ type: 'error', message: 'Gagal menyimpan program.' });
+    } catch (err) {
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal menyimpan program.') });
     } finally {
       setSaving(false);
     }
@@ -243,7 +243,7 @@ const Programs = () => {
             <textarea className="ec-admin-textarea" value={form.fullDesc} onChange={(e) => setForm({ ...form, fullDesc: e.target.value })} />
           </div>
 
-          <ImageField label="Featured Image" value={form.image} onChange={(url) => setForm({ ...form, image: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+          <ImageField label="Featured Image" folder="program" value={form.image} onChange={(url) => setForm({ ...form, image: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#043e2e', cursor: 'pointer' }}>
             <input type="checkbox" checked={form.displayOnHomepage} onChange={(e) => setForm({ ...form, displayOnHomepage: e.target.checked })} style={{ accentColor: '#059669' }} />

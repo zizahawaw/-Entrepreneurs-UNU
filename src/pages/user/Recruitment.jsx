@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
 import { recruitmentFaq } from '../../data/ecData';
-import { api } from '../../services/api';
+import { api, extractErrorMessage } from '../../services/api';
 import {
   CheckCircle2,
   ChevronDown,
@@ -17,15 +17,39 @@ const Recruitment = () => {
 
   const [activeFaq, setActiveFaq] = useState(null);
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
+  const [ticketCode, setTicketCode] = useState('');
+  const [recruitmentInfo, setRecruitmentInfo] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     nim: '',
     faculty: '',
+    batch: '2025',
     email: '',
     phone: '',
     division: 'Business Development',
+    position1Id: '',
     motivation: ''
   });
+
+  useEffect(() => {
+    let active = true;
+    api.getRecruitment().then((res) => {
+      if (active && res && !res.isFallback && res.data) {
+        setRecruitmentInfo(res.data);
+        const firstPos = Array.isArray(res.data.posisi) ? res.data.posisi.find((p) => p.status_buka) || res.data.posisi[0] : null;
+        if (firstPos) {
+          setFormData((prev) => ({
+            ...prev,
+            position1Id: firstPos.id,
+            division: firstPos.nama_posisi
+          }));
+        }
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const toggleFaq = (idx) => {
     setActiveFaq(activeFaq === idx ? null : idx);
@@ -33,20 +57,34 @@ const Recruitment = () => {
 
   const handleInputChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setErrorMsg('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.email || !formData.phone) {
-      alert(lang === 'id' ? 'Mohon lengkapi field yang dibutuhkan.' : 'Please fill all required fields.');
+      setErrorMsg(lang === 'id' ? 'Mohon lengkapi field yang dibutuhkan.' : 'Please fill all required fields.');
       return;
     }
-    try {
-      await api.applyRecruitment(formData);
-    } catch {
-      // ignore if offline
+    if (!recruitmentInfo?.id || !formData.position1Id) {
+      setErrorMsg(lang === 'id' ? 'Periode rekrutmen aktif belum tersedia di server. Silakan hubungi admin.' : 'No active recruitment period is currently open on the server.');
+      return;
     }
-    setFormSubmitted(true);
+    setSubmitting(true);
+    setErrorMsg('');
+    try {
+      const res = await api.applyRecruitment({
+        ...formData,
+        periode_id: recruitmentInfo.id,
+        studyProgram: formData.faculty || '-'
+      });
+      setTicketCode(res?.data?.kode_pendaftaran || '');
+      setFormSubmitted(true);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err, lang === 'id' ? 'Gagal mengirim lamaran. Periksa kembali isian Anda.' : 'Failed to submit application.'));
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const divisions = [
@@ -207,8 +245,8 @@ const Recruitment = () => {
                 </h2>
                 <p style={{ fontSize: 15, color: 'var(--ec-slate)', lineHeight: 1.7, marginBottom: 24 }}>
                   {lang === 'id'
-                    ? `Terima kasih, ${formData.name}. Data pendaftaran Anda untuk divisi ${formData.division} telah tersimpan di sesi pratinjau. Tim rekrutmen EC akan menghubungi Anda untuk tahap wawancara santai.`
-                    : `Thank you, ${formData.name}. Your application for ${formData.division} has been recorded. Our team will contact you for the casual interview stage.`}
+                    ? `Terima kasih, ${formData.name}. Data pendaftaran Anda untuk divisi ${formData.division} telah berhasil dikirim.${ticketCode ? ` Kode pendaftaran Anda: ${ticketCode}.` : ''} Tim rekrutmen EC akan menghubungi Anda untuk tahap seleksi selanjutnya.`
+                    : `Thank you, ${formData.name}. Your application for ${formData.division} has been submitted.${ticketCode ? ` Your registration code: ${ticketCode}.` : ''} Our team will contact you for the next stage.`}
                 </p>
                 <button
                   type="button"
@@ -231,6 +269,12 @@ const Recruitment = () => {
                     {lang === 'id' ? 'Terbuka untuk seluruh mahasiswa aktif UNU Yogyakarta' : 'Open to all active students of UNU Yogyakarta'}
                   </p>
                 </div>
+
+                {errorMsg && (
+                  <div style={{ padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: 'var(--radius-md)', marginBottom: 20, fontSize: 13.5 }}>
+                    {errorMsg}
+                  </div>
+                )}
 
                 <form onSubmit={handleSubmit}>
                   <div className="ec-input-group">
@@ -302,17 +346,40 @@ const Recruitment = () => {
 
                   <div className="ec-input-group">
                     <label className="ec-label">{lang === 'id' ? 'Pilihan Divisi Minat *' : 'Preferred Division *'}</label>
-                    <select
-                      name="division"
-                      className="ec-select"
-                      value={formData.division}
-                      onChange={handleInputChange}
-                    >
-                      <option value="Business Development">Business Development & Enterprises</option>
-                      <option value="Creative & Media">Creative, Media & Production</option>
-                      <option value="Event Organizer">Event Organizer & Operations</option>
-                      <option value="Public Relations">Public Relations & Partnership</option>
-                    </select>
+                    {Array.isArray(recruitmentInfo?.posisi) && recruitmentInfo.posisi.length > 0 ? (
+                      <select
+                        name="position1Id"
+                        className="ec-select"
+                        value={formData.position1Id}
+                        onChange={(e) => {
+                          const pos = recruitmentInfo.posisi.find((p) => p.id === e.target.value);
+                          setFormData({
+                            ...formData,
+                            position1Id: e.target.value,
+                            division: pos?.nama_posisi || ''
+                          });
+                          setErrorMsg('');
+                        }}
+                      >
+                        {recruitmentInfo.posisi.map((pos) => (
+                          <option key={pos.id} value={pos.id} disabled={!pos.status_buka}>
+                            {pos.nama_posisi}{!pos.status_buka ? ' (Ditutup)' : ''}
+                          </option>
+                        ))}
+                      </select>
+                    ) : (
+                      <select
+                        name="division"
+                        className="ec-select"
+                        value={formData.division}
+                        onChange={handleInputChange}
+                      >
+                        <option value="Business Development">Business Development & Enterprises</option>
+                        <option value="Creative & Media">Creative, Media & Production</option>
+                        <option value="Event Organizer">Event Organizer & Operations</option>
+                        <option value="Public Relations">Public Relations & Partnership</option>
+                      </select>
+                    )}
                   </div>
 
                   <div className="ec-input-group">
@@ -326,8 +393,8 @@ const Recruitment = () => {
                     ></textarea>
                   </div>
 
-                  <button type="submit" className="ec-btn ec-btn-accent" style={{ width: '100%', padding: '14px', fontSize: 15, marginTop: 12 }}>
-                    <span>{lang === 'id' ? 'Kirim Pendaftaran' : 'Submit Application'}</span>
+                  <button type="submit" disabled={submitting} className="ec-btn ec-btn-accent" style={{ width: '100%', padding: '14px', fontSize: 15, marginTop: 12 }}>
+                    <span>{submitting ? (lang === 'id' ? 'Mengirim...' : 'Submitting...') : (lang === 'id' ? 'Kirim Pendaftaran' : 'Submit Application')}</span>
                   </button>
                 </form>
               </div>

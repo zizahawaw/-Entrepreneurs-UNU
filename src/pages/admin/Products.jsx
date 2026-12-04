@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { useContent } from '../../context/ContentContext';
 import { DataTable, Modal, ConfirmDialog, StatusBadge, ImageField, Toast } from '../../components/admin/AdminUI';
 import { Plus, Edit2, Trash2 } from 'lucide-react';
@@ -89,8 +89,8 @@ const Products = () => {
       setModalOpen(false);
       await load();
       await refreshContent();
-    } catch {
-      setToast({ type: 'error', message: 'Gagal menyimpan produk.' });
+    } catch (err) {
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal menyimpan produk.') });
     } finally {
       setSaving(false);
     }
@@ -244,7 +244,7 @@ const Products = () => {
             <textarea className="ec-admin-textarea" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
           </div>
 
-          <ImageField label="Foto Produk" value={form.image} onChange={(url) => setForm({ ...form, image: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+          <ImageField label="Foto Produk" folder="produk" value={form.image} onChange={(url) => setForm({ ...form, image: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
             <div className="ec-admin-field">

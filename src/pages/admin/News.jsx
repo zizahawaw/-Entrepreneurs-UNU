@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { useContent } from '../../context/ContentContext';
 import { DataTable, Modal, ConfirmDialog, StatusBadge, ImageField, Toast } from '../../components/admin/AdminUI';
 import { Plus, Edit2, Trash2, Bold, Italic, List } from 'lucide-react';
@@ -92,8 +92,8 @@ const News = () => {
       setModalOpen(false);
       await load();
       await refreshContent();
-    } catch {
-      setToast({ type: 'error', message: 'Gagal menyimpan artikel.' });
+    } catch (err) {
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal menyimpan artikel.') });
     } finally {
       setSaving(false);
     }
@@ -254,7 +254,7 @@ const News = () => {
             <textarea className="ec-admin-textarea" style={{ minHeight: 150 }} value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} />
           </div>
 
-          <ImageField label="Thumbnail" value={form.thumbnail} onChange={(url) => setForm({ ...form, thumbnail: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+          <ImageField label="Thumbnail" folder="berita" value={form.thumbnail} onChange={(url) => setForm({ ...form, thumbnail: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
 
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: '#043e2e', cursor: 'pointer' }}>
             <input type="checkbox" checked={form.featured} onChange={(e) => setForm({ ...form, featured: e.target.checked })} style={{ accentColor: '#059669' }} />

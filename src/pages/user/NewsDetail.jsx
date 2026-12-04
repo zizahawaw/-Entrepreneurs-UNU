@@ -1,6 +1,7 @@
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { newsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   Calendar,
   ArrowLeft,
@@ -13,8 +14,70 @@ const NewsDetail = () => {
   const navigate = useNavigate();
   const { lang } = useLanguage();
 
-  const article = newsData.find((n) => n.slug === slug) || newsData[0];
-  const relatedArticles = newsData.filter((n) => n.slug !== article.slug);
+  const [article, setArticle] = useState(null);
+  const [allArticles, setAllArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api.getNewsBySlug(slug).then((res) => {
+      if (active && res && !res.isFallback && res.data) {
+        const n = res.data;
+        setArticle({
+          id: n.id,
+          slug: n.slug,
+          category: n.category || 'Berita',
+          date: n.publishedAt || '',
+          author: n.author || 'Tim Media EC',
+          thumbnail: n.thumbnail || '',
+          title: { id: n.title, en: n.title },
+          summary: { id: n.shortDesc || '', en: n.shortDesc || '' },
+          content: n.content || ''
+        });
+      }
+      if (active) setLoading(false);
+    });
+    api.getNews().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setAllArticles(res.data.map((n) => ({
+          id: n.id,
+          slug: n.slug,
+          category: n.category || 'Berita',
+          date: n.publishedAt || '',
+          author: n.author || 'Tim Media EC',
+          thumbnail: n.thumbnail || '',
+          title: { id: n.title, en: n.title },
+          summary: { id: n.shortDesc || '', en: n.shortDesc || '' },
+          content: n.content || ''
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '80px 0', textAlign: 'center', color: 'var(--ec-muted)' }}>
+        {lang === 'id' ? 'Memuat artikel...' : 'Loading article...'}
+      </div>
+    );
+  }
+
+  if (!article) {
+    return (
+      <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '80px 0', textAlign: 'center' }}>
+        <h2 style={{ color: 'var(--ec-deep-green)', marginBottom: 16 }}>
+          {lang === 'id' ? 'Artikel tidak ditemukan' : 'Article not found'}
+        </h2>
+        <button type="button" onClick={() => navigate('/berita')} className="ec-btn ec-btn-secondary">
+          <ArrowLeft size={14} />
+          <span>{lang === 'id' ? 'Kembali ke Daftar Berita' : 'Back to News List'}</span>
+        </button>
+      </div>
+    );
+  }
+
+  const relatedArticles = allArticles.filter((n) => n.slug !== article.slug);
 
   const title = lang === 'id' ? article.title.id : article.title.en;
   const summary = lang === 'id' ? article.summary.id : article.summary.en;

@@ -1,8 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
-import { eventsData } from '../../data/ecData';
-import { api } from '../../services/api';
+import { api, extractErrorMessage } from '../../services/api';
 import {
   ArrowLeft,
   CheckCircle2
@@ -13,8 +12,21 @@ const EventRegister = () => {
   const navigate = useNavigate();
   const { lang } = useLanguage();
 
-  const event = eventsData.find((ev) => ev.slug === slug) || eventsData[0];
-  const title = lang === 'id' ? event.title.id : event.title.en;
+  const [event, setEvent] = useState(null);
+  const [loadingEvent, setLoadingEvent] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api.getEventBySlug(slug).then((res) => {
+      if (active && res && !res.isFallback && res.data) {
+        setEvent(res.data);
+      }
+      if (active) setLoadingEvent(false);
+    });
+    return () => { active = false; };
+  }, [slug]);
+
+  const title = event?.name || '';
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -26,6 +38,7 @@ const EventRegister = () => {
   });
 
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   const handleChange = (e) => {
@@ -35,20 +48,51 @@ const EventRegister = () => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!event?.id) {
+      setErrorMsg(lang === 'id' ? 'Event tidak ditemukan.' : 'Event not found.');
+      return;
+    }
     if (!formData.fullName || !formData.email || !formData.phone) {
       setErrorMsg(lang === 'id' ? 'Mohon lengkapi seluruh field wajib (*).' : 'Please complete all required fields (*).');
       return;
     }
+    setSubmitting(true);
+    setErrorMsg('');
     try {
       await api.registerEvent(event.id, {
         ...formData,
-        eventName: lang === 'id' ? event.title.id : event.title.en
+        institution: formData.studyProgram || 'UNU Yogyakarta',
+        eventName: title
       });
-    } catch {
-      // ignore if offline
+      setSubmitted(true);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err, lang === 'id' ? 'Gagal mengirim pendaftaran. Pastikan data valid dan server aktif.' : 'Failed to submit registration.'));
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitted(true);
   };
+
+  if (loadingEvent) {
+    return (
+      <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '80px 0', textAlign: 'center', color: 'var(--ec-muted)' }}>
+        {lang === 'id' ? 'Memuat formulir pendaftaran...' : 'Loading registration form...'}
+      </div>
+    );
+  }
+
+  if (!event) {
+    return (
+      <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '80px 0', textAlign: 'center' }}>
+        <h2 style={{ color: 'var(--ec-deep-green)', marginBottom: 16 }}>
+          {lang === 'id' ? 'Event tidak ditemukan' : 'Event not found'}
+        </h2>
+        <button type="button" onClick={() => navigate('/event')} className="ec-btn ec-btn-secondary">
+          <ArrowLeft size={14} />
+          <span>{lang === 'id' ? 'Kembali ke Daftar Event' : 'Back to Events'}</span>
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '48px 0 96px' }}>
@@ -188,8 +232,8 @@ const EventRegister = () => {
                 </div>
 
                 <div style={{ marginTop: 24 }}>
-                  <button type="submit" className="ec-btn ec-btn-accent" style={{ width: '100%', padding: '14px', fontSize: 15 }}>
-                    <span>{lang === 'id' ? 'Kirim Pendaftaran Sekarang' : 'Submit Registration Now'}</span>
+                  <button type="submit" disabled={submitting} className="ec-btn ec-btn-accent" style={{ width: '100%', padding: '14px', fontSize: 15 }}>
+                    <span>{submitting ? (lang === 'id' ? 'Mengirim...' : 'Submitting...') : (lang === 'id' ? 'Kirim Pendaftaran Sekarang' : 'Submit Registration Now')}</span>
                   </button>
                   <div style={{ textAlign: 'center', fontSize: 12, color: 'var(--ec-muted)', marginTop: 10 }}>
                     {lang === 'id'

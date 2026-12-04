@@ -1,16 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
+import { useContent } from '../../context/ContentContext';
 import { translations } from '../../data/translations';
-import {
-  eventsData,
-  programsData,
-  productsData,
-  newsData,
-  achievementsData,
-  galleryData,
-  partnersData
-} from '../../data/ecData';
+import { api } from '../../services/api';
 import HeroSection from '../../components/user/HeroSection';
 import { InstagramIcon, YoutubeIcon, TiktokIcon } from '../../components/common/Icons';
 import {
@@ -26,12 +19,104 @@ import {
 
 const Home = () => {
   const { lang } = useLanguage();
+  const { content } = useContent();
   const t = translations[lang];
   const [activeAchTab, setActiveAchTab] = useState('all');
   const [podcastModalOpen, setPodcastModalOpen] = useState(false);
+  const [liveAchievements, setLiveAchievements] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getAchievements().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setLiveAchievements(res.data.map((a) => ({
+          id: a.id,
+          category: a.category || 'Achievements',
+          year: a.year || String(new Date().getFullYear()),
+          image: a.image || '',
+          title: { id: a.title, en: a.title },
+          desc: { id: a.description || '', en: a.description || '' }
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
+  const homeEvents = Array.isArray(content?.events)
+    ? content.events.map((ev) => ({
+        id: ev.id,
+        slug: ev.slug,
+        category: ev.category || 'Event',
+        openRegistration: ev.registrationStatus === 'open',
+        statusLabel: {
+          id: ev.registrationStatus === 'open' ? 'Pendaftaran Dibuka' : 'Ditutup',
+          en: ev.registrationStatus === 'open' ? 'Registration Open' : 'Closed'
+        },
+        title: { id: ev.name, en: ev.name },
+        summary: { id: ev.shortDesc || ev.fullDesc || '', en: ev.shortDesc || ev.fullDesc || '' },
+        image: ev.poster || '',
+        date: ev.date,
+        time: `${ev.startTime || '09:00'} - ${ev.endTime || '12:00'} WIB`,
+        location: ev.location || 'Kampus Terpadu UNU Yogyakarta'
+      }))
+    : [];
+
+  const homePrograms = Array.isArray(content?.programs)
+    ? content.programs.map((p, idx) => ({
+        id: p.id,
+        number: `0${idx + 1}`,
+        name: p.name,
+        nameEn: p.name,
+        category: p.category || 'Program',
+        categoryEn: p.category || 'Program',
+        desc: p.shortDesc || p.fullDesc || '',
+        descEn: p.shortDesc || p.fullDesc || '',
+        image: p.image || ''
+      }))
+    : [];
+
+  const homeProducts = Array.isArray(content?.products)
+    ? content.products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        nameEn: p.name,
+        category: p.category || 'Merchandise',
+        desc: p.description || '',
+        descEn: p.description || '',
+        image: p.image || '',
+        price: p.price ? `Rp ${Number(p.price).toLocaleString('id-ID')}` : 'Hubungi Admin'
+      }))
+    : [];
+
+  const homeNews = Array.isArray(content?.news)
+    ? content.news.map((n) => ({
+        id: n.id,
+        slug: n.slug,
+        category: n.category || 'Berita',
+        date: n.publishedAt || '',
+        author: n.author || 'Tim Media EC',
+        thumbnail: n.thumbnail || '',
+        title: { id: n.title, en: n.title },
+        summary: { id: n.shortDesc || '', en: n.shortDesc || '' }
+      }))
+    : [];
+
+  const homePartners = Array.isArray(content?.partners)
+    ? content.partners.map((p) => ({
+        id: p.id,
+        name: p.name,
+        logoText: p.logoText || (p.name || '').slice(0, 8).toUpperCase(),
+        type: p.category || 'Mitra',
+        typeEn: p.category || 'Partner'
+      }))
+    : [];
+
+  const homeStats = Array.isArray(content?.stats) ? content.stats : [];
+
+  const sourceAchievements = liveAchievements;
 
   // Filtered achievements
-  const displayedAchievements = achievementsData.filter((item) => {
+  const displayedAchievements = sourceAchievements.filter((item) => {
     if (activeAchTab === 'all') return true;
     if (activeAchTab === 'awards') return item.category === 'Achievements';
     if (activeAchTab === 'works') return item.category === 'Works & Creations';
@@ -47,22 +132,12 @@ const Home = () => {
       <div className="ec-container">
         <div className="ec-stats-strip">
           <div className="ec-stats-grid">
-            <div className="ec-stat-item">
-              <div className="ec-stat-number">{t.stats.members}</div>
-              <div className="ec-stat-label">{t.stats.membersLabel}</div>
-            </div>
-            <div className="ec-stat-item">
-              <div className="ec-stat-number">{t.stats.programs}</div>
-              <div className="ec-stat-label">{t.stats.programsLabel}</div>
-            </div>
-            <div className="ec-stat-item">
-              <div className="ec-stat-number">{t.stats.events}</div>
-              <div className="ec-stat-label">{t.stats.eventsLabel}</div>
-            </div>
-            <div className="ec-stat-item">
-              <div className="ec-stat-number">{t.stats.partners}</div>
-              <div className="ec-stat-label">{t.stats.partnersLabel}</div>
-            </div>
+            {homeStats.slice(0, 4).map((st, idx) => (
+              <div key={idx} className="ec-stat-item">
+                <div className="ec-stat-number">{st.value}</div>
+                <div className="ec-stat-label">{lang === 'id' ? st.labelId : st.labelEn}</div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
@@ -84,7 +159,7 @@ const Home = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 28 }}>
-            {eventsData.slice(0, 3).map((item) => {
+            {homeEvents.slice(0, 3).map((item) => {
               const title = lang === 'id' ? item.title.id : item.title.en;
               const summary = lang === 'id' ? item.summary.id : item.summary.en;
               const statusText = lang === 'id' ? item.statusLabel.id : item.statusLabel.en;
@@ -386,7 +461,7 @@ const Home = () => {
           </div>
 
           <div className="ec-programs-grid">
-            {programsData.map((prog) => {
+            {homePrograms.map((prog) => {
               const name = lang === 'id' ? prog.name : prog.nameEn;
               const desc = lang === 'id' ? prog.desc : prog.descEn;
               const cat = lang === 'id' ? prog.category : prog.categoryEn;
@@ -430,7 +505,7 @@ const Home = () => {
           </div>
 
           <div className="ec-products-grid">
-            {productsData.slice(0, 3).map((prod) => {
+            {homeProducts.slice(0, 3).map((prod) => {
               const name = lang === 'id' ? prod.name : prod.nameEn;
               const desc = lang === 'id' ? prod.desc : prod.descEn;
 
@@ -478,7 +553,7 @@ const Home = () => {
           </div>
 
           <div className="ec-gallery-grid">
-            {galleryData.map((item) => {
+            {liveAchievements.filter((item) => item.image).map((item) => {
               const title = lang === 'id' ? item.title.id : item.title.en;
               return (
                 <div key={item.id} className="ec-gallery-item">
@@ -511,7 +586,7 @@ const Home = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 28 }}>
-            {newsData.map((news) => {
+            {homeNews.map((news) => {
               const title = lang === 'id' ? news.title.id : news.title.en;
               const summary = lang === 'id' ? news.summary.id : news.summary.en;
 
@@ -627,7 +702,7 @@ const Home = () => {
           </div>
 
           <div className="ec-partners-grid">
-            {partnersData.map((partner) => (
+            {homePartners.map((partner) => (
               <div key={partner.id} className="ec-partner-box">
                 <div className="ec-partner-logo-placeholder">
                   {partner.logoText}

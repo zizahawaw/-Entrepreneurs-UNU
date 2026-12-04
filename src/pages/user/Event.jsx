@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
-import { eventsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   Calendar,
   Clock,
@@ -14,6 +14,33 @@ const Event = () => {
   const { lang } = useLanguage();
   const t = translations[lang];
   const [selectedFilter, setSelectedFilter] = useState('all');
+  const [eventsList, setEventsList] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getEvents().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setEventsList(res.data.map((ev) => ({
+          id: ev.id,
+          slug: ev.slug,
+          category: ev.category || 'Seminar',
+          status: ev.registrationStatus === 'open' ? 'Upcoming' : 'Completed',
+          openRegistration: ev.registrationStatus === 'open',
+          statusLabel: {
+            id: ev.registrationStatus === 'open' ? 'Pendaftaran Dibuka' : 'Ditutup',
+            en: ev.registrationStatus === 'open' ? 'Registration Open' : 'Closed'
+          },
+          title: { id: ev.name, en: ev.name },
+          summary: { id: ev.shortDesc || ev.fullDesc || '', en: ev.shortDesc || ev.fullDesc || '' },
+          image: ev.poster || '',
+          date: ev.date,
+          time: `${ev.startTime || '09:00'} - ${ev.endTime || '12:00'} WIB`,
+          location: ev.location || 'Kampus Terpadu UNU Yogyakarta'
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const filters = [
     { key: 'all', label: lang === 'id' ? 'Semua Agenda' : 'All Events' },
@@ -23,7 +50,7 @@ const Event = () => {
     { key: 'competition', label: lang === 'id' ? 'Kompetisi' : 'Competition' }
   ];
 
-  const filteredEvents = eventsData.filter((ev) => {
+  const filteredEvents = eventsList.filter((ev) => {
     if (selectedFilter === 'all') return true;
     if (selectedFilter === 'upcoming') return ev.status === 'Upcoming' || ev.status === 'Registration Soon';
     if (selectedFilter === 'seminar') return ev.category === 'Seminar';

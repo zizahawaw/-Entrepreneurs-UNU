@@ -1,8 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
-import { newsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   Calendar,
   ArrowRight,
@@ -15,6 +15,27 @@ const News = () => {
 
   const [search, setSearch] = useState('');
   const [selectedCat, setSelectedCat] = useState('all');
+  const [newsList, setNewsList] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getNews().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setNewsList(res.data.map((n) => ({
+          id: n.id,
+          slug: n.slug,
+          category: n.category || 'Berita',
+          date: n.publishedAt || '',
+          author: n.author || 'Tim Media EC',
+          thumbnail: n.thumbnail || '',
+          title: { id: n.title, en: n.title },
+          summary: { id: n.shortDesc || '', en: n.shortDesc || '' },
+          content: n.content || ''
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const categories = [
     { key: 'all', label: lang === 'id' ? 'Semua Berita' : 'All Articles' },
@@ -23,7 +44,7 @@ const News = () => {
     { key: 'Kegiatan', label: lang === 'id' ? 'Event & Kegiatan' : 'Events' }
   ];
 
-  const filtered = newsData.filter((item) => {
+  const filtered = newsList.filter((item) => {
     const title = lang === 'id' ? item.title.id : item.title.en;
     const matchSearch = title.toLowerCase().includes(search.toLowerCase()) ||
                         item.summary.id.toLowerCase().includes(search.toLowerCase());
@@ -31,7 +52,7 @@ const News = () => {
     return matchSearch && matchCat;
   });
 
-  const featured = newsData[0];
+  const featured = newsList[0];
 
   return (
     <div>

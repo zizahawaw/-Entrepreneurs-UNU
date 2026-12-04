@@ -1,7 +1,6 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { partnersData } from '../../data/ecData';
-import { api } from '../../services/api';
+import { api, extractErrorMessage } from '../../services/api';
 import {
   Handshake,
   CheckCircle2,
@@ -12,7 +11,29 @@ import {
 const Partner = () => {
   const { lang } = useLanguage();
 
+  const [partnersList, setPartnersList] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getPartners().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setPartnersList(res.data.map((p) => ({
+          id: p.id,
+          name: p.name,
+          logo: p.logo,
+          logoText: p.logoText || (p.name || '').slice(0, 8).toUpperCase(),
+          type: p.category || 'Mitra',
+          typeEn: p.category || 'Partner',
+          desc: p.description || p.websiteUrl || ''
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
+
   const [formSubmitted, setFormSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState('');
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -24,20 +45,25 @@ const Partner = () => {
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
+    setErrorMsg('');
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!formData.name || !formData.company || !formData.email || !formData.phone) {
-      alert(lang === 'id' ? 'Mohon isi semua field wajib (*).' : 'Please fill all required fields (*).');
+      setErrorMsg(lang === 'id' ? 'Mohon isi semua field wajib (*).' : 'Please fill all required fields (*).');
       return;
     }
+    setSubmitting(true);
+    setErrorMsg('');
     try {
       await api.submitPartnership(formData);
-    } catch {
-      // still show confirmation if offline
+      setFormSubmitted(true);
+    } catch (err) {
+      setErrorMsg(extractErrorMessage(err, lang === 'id' ? 'Gagal mengirim usulan kemitraan. Periksa kembali isian Anda.' : 'Failed to submit partnership inquiry.'));
+    } finally {
+      setSubmitting(false);
     }
-    setFormSubmitted(true);
   };
 
   const benefits = [
@@ -59,128 +85,7 @@ const Partner = () => {
     }
   ];
 
-  const fnbPartners = [
-    {
-      id: 'fnb-1',
-      name: 'Teh Botol Sosro',
-      company: 'PT Sinar Sosro',
-      tag: 'Teh Siap Minum & Kuliner',
-      tagEn: 'Ready-to-Drink Tea & Culinary',
-      accent: '#dc2626',
-      badge: 'SOSRO',
-      role: lang === 'id' ? 'Mitra resmi konsinyasi minuman & sponsorship seminar wirausaha' : 'Official ready-to-drink tea & campus seminar sponsor'
-    },
-    {
-      id: 'fnb-2',
-      name: 'Air Mineral Prima',
-      company: 'PT Tirta Prima Indonesia',
-      tag: 'Air Mineral Alami',
-      tagEn: 'Natural Mineral Water',
-      accent: '#0284c7',
-      badge: 'PRIMA',
-      role: lang === 'id' ? 'Penyedia air mineral resmi untuk seluruh agenda kegiatan & café kampus' : 'Official mineral water supplier for campus events & café'
-    },
-    {
-      id: 'fnb-3',
-      name: 'Air Santri (Santri Water)',
-      company: 'Koperasi Pesantren Nusantara',
-      tag: 'Produk AMDK Santri',
-      tagEn: 'Santri Bottled Drinking Water',
-      accent: '#059669',
-      badge: 'SANTRI',
-      role: lang === 'id' ? 'Sinergi produk AMDK kemasan santri untuk retail konsinyasi mahasiswa' : 'Santri-packaged drinking water partner for student consignment retail'
-    },
-    {
-      id: 'fnb-4',
-      name: 'KOPMA UNU Mart',
-      company: 'Koperasi Mahasiswa UNU',
-      tag: 'Retail & Distribusi Kampus',
-      tagEn: 'Campus Retail & Mart',
-      accent: '#0d382f',
-      badge: 'KOPMA',
-      role: lang === 'id' ? 'Jaringan retail fisik dan etalase konsinyasi makanan/minuman mahasiswa' : 'Physical retail network and consignment display for student F&B goods'
-    },
-    {
-      id: 'fnb-5',
-      name: 'Sky Garden Café',
-      company: 'EC Campus Food Lab',
-      tag: 'Café & Roastery Kampus',
-      tagEn: 'Campus Café & Roastery',
-      accent: '#ea580c',
-      badge: 'SKY GARDEN',
-      role: lang === 'id' ? 'Laboratorium praktik wirausaha F&B, barista mentoring, dan ruang podcast' : 'Hands-on F&B laboratory, barista mentoring, and podcast venue'
-    },
-    {
-      id: 'fnb-6',
-      name: 'Cleo Pure Water',
-      company: 'PT Sariguna Primatirta Tbk',
-      tag: 'Air Murni Eco-Friendly',
-      tagEn: 'Eco Pure Water',
-      accent: '#ea580c',
-      badge: 'CLEO',
-      role: lang === 'id' ? 'Dukungan hidrasi kemasan ramah lingkungan pada bazaar dan workshop' : 'Eco-friendly packaging hydration support at campus bazaars'
-    },
-    {
-      id: 'fnb-7',
-      name: 'Hydro Coco',
-      company: 'Kalbe Consumer Health',
-      tag: 'Minuman Kelapa Alami',
-      tagEn: 'Natural Coconut Water',
-      accent: '#16a34a',
-      badge: 'HYDRO COCO',
-      role: lang === 'id' ? 'Sponsorship nutrisi alami untuk kompetisi olahraga dan gathering EC' : 'Natural coconut beverage sponsor for athletic events and gatherings'
-    },
-    {
-      id: 'fnb-8',
-      name: 'Indofood Beverage & Snack',
-      company: 'PT Indofood CBP Sukses Makmur',
-      tag: 'Consumer Goods & Retail',
-      tagEn: 'Consumer Goods & Retail',
-      accent: '#0284c7',
-      badge: 'INDOFOOD',
-      role: lang === 'id' ? 'Mitra penyaluran produk makanan ringan kemasan untuk etalase kampus' : 'Packaged snack distribution partner for campus display counters'
-    },
-    {
-      id: 'fnb-9',
-      name: 'Sari Roti',
-      company: 'PT Nippon Indosari Corpindo Tbk',
-      tag: 'Bakery & Pastry',
-      tagEn: 'Bakery & Pastry',
-      accent: '#d97706',
-      badge: 'SARI ROTI',
-      role: lang === 'id' ? 'Penyedia sarapan cepat dan kudapan roti kemasan harian mahasiswa' : 'Convenient campus breakfast and daily student bakery snacks'
-    },
-    {
-      id: 'fnb-10',
-      name: 'Nutrifood (HiLo & Lokalate)',
-      company: 'PT Nutrifood Indonesia',
-      tag: 'Health & Youth Beverage',
-      tagEn: 'Health & Youth Beverage',
-      accent: '#059669',
-      badge: 'NUTRIFOOD',
-      role: lang === 'id' ? 'Kolaborasi workshop nutrisi wirausaha dan booth minuman kesehatan' : 'Nutritional entrepreneurship workshops and healthy drink booths'
-    },
-    {
-      id: 'fnb-11',
-      name: 'Artisan Coffee Roastery',
-      company: 'Mitra Kopi Lokal Jogja',
-      tag: 'Specialty Coffee Beans',
-      tagEn: 'Specialty Coffee Beans',
-      accent: '#78350f',
-      badge: 'KOPI LOKAL',
-      role: lang === 'id' ? 'Pemasok biji kopi single origin nusantara untuk unit café mahasiswa' : 'Single origin coffee bean supplier for the student-led café unit'
-    },
-    {
-      id: 'fnb-12',
-      name: 'Teh Pucuk Harum',
-      company: 'Mayora Beverage Group',
-      tag: 'Minuman Teh Melati',
-      tagEn: 'Jasmine Tea Beverage',
-      accent: '#dc2626',
-      badge: 'TEH PUCUK',
-      role: lang === 'id' ? 'Sponsor pendukung bazaar festival kewirausahaan dan malam inagurasi' : 'Supporting sponsor for entrepreneurship festivals and inaugurations'
-    }
-  ];
+  const fnbPartners = [];
 
   return (
     <div>
@@ -222,7 +127,7 @@ const Partner = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 28 }}>
-            {partnersData.map((prt) => (
+            {partnersList.map((prt) => (
               <div key={prt.id} className="ec-card" style={{ padding: 32, display: 'flex', flexDirection: 'column' }}>
                 <div style={{ width: 64, height: 64, borderRadius: 16, background: 'var(--ec-sage-surface)', border: '1px solid var(--ec-border-green)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--ec-forest)', fontFamily: 'var(--font-heading)', fontWeight: 800, fontSize: 13, marginBottom: 20 }}>
                   {prt.logoText}
@@ -408,6 +313,12 @@ const Partner = () => {
                   </p>
                 </div>
 
+                {errorMsg && (
+                  <div style={{ padding: '12px 16px', background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626', borderRadius: 'var(--radius-md)', marginBottom: 20, fontSize: 13.5 }}>
+                    {errorMsg}
+                  </div>
+                )}
+
                 <form onSubmit={handleSubmit}>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
                     <div className="ec-input-group">
@@ -491,9 +402,9 @@ const Partner = () => {
                     ></textarea>
                   </div>
 
-                  <button type="submit" className="ec-btn ec-btn-primary" style={{ width: '100%', padding: '14px', fontSize: 15, marginTop: 12 }}>
+                  <button type="submit" disabled={submitting} className="ec-btn ec-btn-primary" style={{ width: '100%', padding: '14px', fontSize: 15, marginTop: 12 }}>
                     <Send size={16} />
-                    <span>{lang === 'id' ? 'Kirim Usulan Kemitraan' : 'Submit Partnership Inquiry'}</span>
+                    <span>{submitting ? (lang === 'id' ? 'Mengirim...' : 'Submitting...') : (lang === 'id' ? 'Kirim Usulan Kemitraan' : 'Submit Partnership Inquiry')}</span>
                   </button>
                 </form>
               </div>

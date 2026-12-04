@@ -142,8 +142,8 @@ const Settings = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-            <ImageField label="Logo Website" value={settings.logo} onChange={(url) => setSettings({ ...settings, logo: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
-            <ImageField label="Favicon" value={settings.favicon} onChange={(url) => setSettings({ ...settings, favicon: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+            <ImageField label="Logo Website" folder="about" value={settings.logo} onChange={(url) => setSettings({ ...settings, logo: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
+            <ImageField label="Favicon" folder="about" value={settings.favicon} onChange={(url) => setSettings({ ...settings, favicon: url })} onError={(msg) => setToast({ type: 'error', message: msg })} />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>

@@ -1,11 +1,29 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
-import { achievementsData, galleryData } from '../../data/ecData';
+import { api } from '../../services/api';
 
 const Achievement = () => {
   const { lang } = useLanguage();
 
   const [activeTab, setActiveTab] = useState('all');
+  const [achievementsList, setAchievementsList] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getAchievements().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setAchievementsList(res.data.map((a) => ({
+          id: a.id,
+          category: a.category || 'Achievements',
+          year: a.year || String(new Date().getFullYear()),
+          image: a.image || '',
+          title: { id: a.title, en: a.title },
+          desc: { id: a.description || '', en: a.description || '' }
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const tabs = [
     { key: 'all', label: lang === 'id' ? 'Semua Capaian' : 'All Achievements' },
@@ -13,7 +31,7 @@ const Achievement = () => {
     { key: 'works', label: lang === 'id' ? 'Karya & Proyek Nyata' : 'Projects & Works' }
   ];
 
-  const filtered = achievementsData.filter((item) => {
+  const filtered = achievementsList.filter((item) => {
     if (activeTab === 'all') return true;
     if (activeTab === 'awards') return item.category === 'Achievements';
     if (activeTab === 'works') return item.category === 'Works & Creations';
@@ -114,9 +132,9 @@ const Achievement = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 20 }}>
-            {galleryData.map((item) => (
+            {achievementsList.filter((item) => item.image).map((item) => (
               <div key={item.id} style={{ borderRadius: 0, overflow: 'hidden', height: 220, position: 'relative', boxShadow: 'var(--shadow-sm)' }}>
-                <img src={item.image} alt="Galeri EC" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <img src={item.image} alt={item.title.id} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 <div style={{ position: 'absolute', bottom: 0, insetInline: 0, background: 'linear-gradient(0deg, rgba(7, 46, 37, 0.92) 0%, transparent 100%)', padding: 16, color: '#fff' }}>
                   <div style={{ fontSize: 14, fontWeight: 700 }}>{lang === 'id' ? item.title.id : item.title.en}</div>
                   <div style={{ fontSize: 12, color: '#34d399' }}>{item.category} • {item.year}</div>

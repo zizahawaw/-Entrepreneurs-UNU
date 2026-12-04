@@ -1,7 +1,8 @@
+import { useState, useEffect } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
-import { eventsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   Calendar,
   Clock,
@@ -17,7 +18,58 @@ const EventDetail = () => {
   const { lang } = useLanguage();
   const t = translations[lang];
 
-  const event = eventsData.find((ev) => ev.slug === slug) || eventsData[0];
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    api.getEventBySlug(slug).then((res) => {
+      if (active && res && !res.isFallback && res.data) {
+        const ev = res.data;
+        setEvent({
+          id: ev.id,
+          slug: ev.slug,
+          category: ev.category || 'Event',
+          openRegistration: ev.registrationStatus === 'open',
+          statusLabel: {
+            id: ev.registrationStatus === 'open' ? 'Pendaftaran Dibuka' : 'Ditutup',
+            en: ev.registrationStatus === 'open' ? 'Registration Open' : 'Closed'
+          },
+          title: { id: ev.name, en: ev.name },
+          summary: { id: ev.fullDesc || ev.shortDesc || '', en: ev.fullDesc || ev.shortDesc || '' },
+          image: ev.poster || '',
+          date: ev.date || '',
+          time: `${ev.startTime || '09:00'} - ${ev.endTime || '12:00'} WIB`,
+          location: ev.location || 'Kampus Terpadu UNU Yogyakarta',
+          speakers: []
+        });
+      }
+      if (active) setLoading(false);
+    });
+    return () => { active = false; };
+  }, [slug]);
+
+  if (loading) {
+    return (
+      <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '80px 0', textAlign: 'center', color: 'var(--ec-muted)' }}>
+        {lang === 'id' ? 'Memuat detail event...' : 'Loading event details...'}
+      </div>
+    );
+  }
+
+  if (!event) {
+    return (
+      <div style={{ background: 'var(--ec-sage-bg)', minHeight: '100vh', padding: '80px 0', textAlign: 'center' }}>
+        <h2 style={{ color: 'var(--ec-deep-green)', marginBottom: 16 }}>
+          {lang === 'id' ? 'Event tidak ditemukan' : 'Event not found'}
+        </h2>
+        <button type="button" onClick={() => navigate('/event')} className="ec-btn ec-btn-secondary">
+          <ArrowLeft size={14} />
+          <span>{lang === 'id' ? 'Kembali ke Daftar Event' : 'Back to Events'}</span>
+        </button>
+      </div>
+    );
+  }
 
   const title = lang === 'id' ? event.title.id : event.title.en;
   const summary = lang === 'id' ? event.summary.id : event.summary.en;

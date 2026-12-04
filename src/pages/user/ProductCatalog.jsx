@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useLanguage } from '../../context/LanguageContext';
 import { translations } from '../../data/translations';
-import { productsData } from '../../data/ecData';
+import { api } from '../../services/api';
 import {
   ShoppingBag,
   Search,
@@ -17,6 +17,31 @@ const ProductCatalog = () => {
   const [selectedCat, setSelectedCat] = useState('all');
   const [sortOption, setSortOption] = useState('default');
   const [activeModalProduct, setActiveModalProduct] = useState(null);
+  const [productsList, setProductsList] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    api.getProducts().then((res) => {
+      if (active && res && !res.isFallback && Array.isArray(res.data)) {
+        setProductsList(res.data.map((p) => ({
+          id: p.id,
+          slug: p.slug,
+          name: p.name,
+          nameEn: p.name,
+          category: p.category || 'Merchandise',
+          desc: p.description || '',
+          descEn: p.description || '',
+          image: p.image || '',
+          priceNum: Number(p.price) || 0,
+          price: p.price ? `Rp ${Number(p.price).toLocaleString('id-ID')}` : 'Hubungi Admin',
+          status: p.availability || 'Ready Stock',
+          whatsappLink: p.whatsappLink || '',
+          marketplaceLink: p.marketplaceLink || ''
+        })));
+      }
+    });
+    return () => { active = false; };
+  }, []);
 
   const categories = [
     { key: 'all', label: lang === 'id' ? 'Semua Produk' : 'All Products' },
@@ -27,7 +52,7 @@ const ProductCatalog = () => {
   ];
 
   // Filtering
-  const filtered = productsData.filter((item) => {
+  const filtered = productsList.filter((item) => {
     const name = lang === 'id' ? item.name : item.nameEn;
     const matchSearch = name.toLowerCase().includes(searchTerm.toLowerCase()) ||
                         item.desc.toLowerCase().includes(searchTerm.toLowerCase());
@@ -158,9 +183,10 @@ const ProductCatalog = () => {
                             <span>{lang === 'id' ? 'Detail' : 'Details'}</span>
                           </button>
                           <a
-                            href={`https://wa.me/6283824695561?text=${encodeURIComponent(lang === 'id' ? `Halo Entrepreneurs Club UNU Yogyakarta, saya ingin bertanya dan memesan produk ${name}` : `Hello Entrepreneurs Club UNU Yogyakarta, I would like to order product ${name}`)}`}
+                            href={prod.whatsappLink && prod.whatsappLink.startsWith('http') ? prod.whatsappLink : `https://wa.me/6283824695561?text=${encodeURIComponent(lang === 'id' ? `Halo Entrepreneurs Club UNU Yogyakarta, saya ingin bertanya dan memesan produk ${name}` : `Hello Entrepreneurs Club UNU Yogyakarta, I would like to order product ${name}`)}`}
                             target="_blank"
                             rel="noreferrer"
+                            onClick={() => api.clickProduct(prod.id, 'whatsapp')}
                             className="ec-btn ec-btn-accent"
                             style={{ padding: '8px 14px', fontSize: 12 }}
                           >
@@ -223,9 +249,10 @@ const ProductCatalog = () => {
                   {lang === 'id' ? 'Tutup' : 'Close'}
                 </button>
                 <a
-                  href={`https://wa.me/6283824695561?text=${encodeURIComponent(lang === 'id' ? `Halo Entrepreneurs Club UNU Yogyakarta, saya ingin memesan ${activeModalProduct.name}` : `Hello Entrepreneurs Club UNU Yogyakarta, I would like to order ${activeModalProduct.nameEn || activeModalProduct.name}`)}`}
+                  href={activeModalProduct.whatsappLink && activeModalProduct.whatsappLink.startsWith('http') ? activeModalProduct.whatsappLink : `https://wa.me/6283824695561?text=${encodeURIComponent(lang === 'id' ? `Halo Entrepreneurs Club UNU Yogyakarta, saya ingin memesan ${activeModalProduct.name}` : `Hello Entrepreneurs Club UNU Yogyakarta, I would like to order ${activeModalProduct.nameEn || activeModalProduct.name}`)}`}
                   target="_blank"
                   rel="noreferrer"
+                  onClick={() => api.clickProduct(activeModalProduct.id, 'whatsapp')}
                   className="ec-btn ec-btn-accent"
                 >
                   <MessageCircle size={15} />

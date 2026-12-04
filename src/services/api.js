@@ -231,15 +231,34 @@ export const api = {
       const res = await apiClient.get('/home');
       const d = res.data?.data;
       if (!d) return res;
+      let hpConfig;
+      try {
+        hpConfig = JSON.parse(localStorage.getItem('ec_homepage_config') || 'null');
+      } catch {
+        hpConfig = null;
+      }
+      const normalizedEvents = Array.isArray(d.event_aktif) ? d.event_aktif.map(normalizeEvent) : [];
+      let heroEvents = normalizedEvents;
+      if (Array.isArray(hpConfig?.heroShowcase) && hpConfig.heroShowcase.length > 0) {
+        const mapped = hpConfig.heroShowcase
+          .map((slot) => {
+            const ev = normalizedEvents.find((item) => item.id === slot.eventId);
+            if (!ev) return null;
+            return { ...ev, poster: slot.customImage || ev.poster };
+          })
+          .filter(Boolean);
+        if (mapped.length > 0) heroEvents = mapped;
+      }
       return {
         data: {
           data: {
             about: d.about,
+            homepage: hpConfig,
             stats: Array.isArray(d.statistik)
               ? d.statistik.map((s) => ({ labelId: s.label, labelEn: s.label, value: `${s.prefix || ''}${s.nilai_angka ?? s.nilai ?? ''}${s.suffix || ''}` }))
               : d.stats,
-            heroEvents: Array.isArray(d.event_aktif) ? d.event_aktif.map(normalizeEvent) : d.heroEvents,
-            events: Array.isArray(d.event_aktif) ? d.event_aktif.map(normalizeEvent) : d.events,
+            heroEvents,
+            events: normalizedEvents,
             recruitment: d.rekrutmen_aktif || null,
             programs: Array.isArray(d.program) ? d.program.map(normalizeProgram) : d.programs,
             products: Array.isArray(d.produk_unggulan) ? d.produk_unggulan.map(normalizeProduct) : d.products,
@@ -492,14 +511,28 @@ export const adminApi = {
     const res = await apiClient.get('/admin/settings');
     const d = res.data?.data || {};
     return {
-      ...mockAdminStore.about,
-      tagline: d.tagline || mockAdminStore.about.tagline,
-      introduction: d.deskripsi_singkat || mockAdminStore.about.introduction,
-      vision: d.visi || mockAdminStore.about.vision,
-      mission: Array.isArray(d.misi) && d.misi.length ? d.misi.map((m) => m.teks_misi) : mockAdminStore.about.mission,
-      _rawMisi: d.misi || [],
-      _rawOutput: d.output || [],
-      wa_katalog_default: d.wa_katalog_default || null
+      tagline: d.tagline || '',
+      introduction: d.deskripsi_singkat || '',
+      vision: d.visi || '',
+      wa_katalog_default: d.wa_katalog_default || '',
+      mission: Array.isArray(d.misi) ? d.misi.map((m) => m.teks_misi) : [],
+      journey: Array.isArray(d.journey)
+        ? d.journey.map((j) => ({
+            id: j.id,
+            tahun: j.tahun || '',
+            judul: j.judul || '',
+            deskripsi: j.deskripsi || ''
+          }))
+        : [],
+      output: Array.isArray(d.output)
+        ? d.output.map((o) => ({
+            id: o.id,
+            tahun: o.tahun ?? new Date().getFullYear(),
+            judul: o.judul || '',
+            deskripsi: o.deskripsi || '',
+            gambar_url: o.gambar_url || ''
+          }))
+        : []
     };
   },
   saveAbout: async (payload) => {
@@ -507,42 +540,136 @@ export const adminApi = {
       mockAdminStore.about = { ...mockAdminStore.about, ...payload };
       return mockAdminStore.about;
     }
-    const current = (await apiClient.get('/admin/settings')).data?.data || {};
     const missionList = Array.isArray(payload.mission) ? payload.mission.filter((m) => String(m).trim()) : [];
+    const journeyList = Array.isArray(payload.journey)
+      ? payload.journey.filter((j) => String(j.judul || '').trim() && String(j.deskripsi || '').trim())
+      : [];
+    const outputList = Array.isArray(payload.output)
+      ? payload.output.filter((o) => String(o.judul || '').trim() && String(o.deskripsi || '').trim())
+      : [];
     const res = await apiClient.put('/admin/settings', {
-      tagline: payload.tagline || current.tagline,
-      visi: payload.vision || payload.visi || current.visi,
-      deskripsi_singkat: payload.introduction || payload.deskripsi_singkat || current.deskripsi_singkat,
-      wa_katalog_default: current.wa_katalog_default ?? null,
+      tagline: payload.tagline,
+      visi: payload.vision || payload.visi,
+      deskripsi_singkat: payload.introduction || payload.deskripsi_singkat,
+      wa_katalog_default: normalizePhone(payload.wa_katalog_default) ?? null,
       misi: missionList.map((text, idx) => ({
         teks_misi: text,
         gambar_url: null,
         urutan: idx + 1
       })),
-      output: (current.output || []).map((o, idx) => ({
-        id: o.id,
+      journey: journeyList.map((j, idx) => ({
+        ...(j.id ? { id: j.id } : {}),
+        tahun: String(j.tahun || new Date().getFullYear()),
+        judul: j.judul,
+        deskripsi: j.deskripsi,
+        urutan: idx + 1
+      })),
+      output: outputList.map((o, idx) => ({
+        ...(o.id ? { id: o.id } : {}),
         judul: o.judul,
         deskripsi: o.deskripsi,
-        gambar_url: o.gambar_url || null,
-        tahun: o.tahun,
-        urutan: o.urutan ?? idx + 1
+        gambar_url: cleanOptionalUrl(o.gambar_url),
+        tahun: Number(o.tahun) || new Date().getFullYear(),
+        urutan: idx + 1
       }))
     });
     const d = res.data?.data || {};
     return {
-      ...payload,
-      tagline: d.tagline,
-      introduction: d.deskripsi_singkat,
-      vision: d.visi,
-      mission: Array.isArray(d.misi) ? d.misi.map((m) => m.teks_misi) : missionList
+      tagline: d.tagline || '',
+      introduction: d.deskripsi_singkat || '',
+      vision: d.visi || '',
+      wa_katalog_default: d.wa_katalog_default || '',
+      mission: Array.isArray(d.misi) ? d.misi.map((m) => m.teks_misi) : [],
+      journey: Array.isArray(d.journey)
+        ? d.journey.map((j) => ({
+            id: j.id,
+            tahun: j.tahun || '',
+            judul: j.judul || '',
+            deskripsi: j.deskripsi || ''
+          }))
+        : [],
+      output: Array.isArray(d.output)
+        ? d.output.map((o) => ({
+            id: o.id,
+            tahun: o.tahun ?? new Date().getFullYear(),
+            judul: o.judul || '',
+            deskripsi: o.deskripsi || '',
+            gambar_url: o.gambar_url || ''
+          }))
+        : []
     };
   },
 
   // Homepage
-  getHomepage: async () => mockAdminStore.homepage,
+  getHomepage: async () => {
+    let saved;
+    try {
+      saved = JSON.parse(localStorage.getItem('ec_homepage_config') || 'null');
+    } catch {
+      saved = null;
+    }
+    const base = { ...mockAdminStore.homepage, ...(saved || {}) };
+    if (isDemoMode()) return base;
+
+    const [eventsRes, statsRes] = await Promise.all([
+      apiClient.get('/admin/events', { params: { limit: 100 } }).catch(() => ({ data: { data: [] } })),
+      apiClient.get('/admin/stats', { params: { limit: 100 } }).catch(() => ({ data: { data: [] } }))
+    ]);
+    const dbEvents = (eventsRes.data?.data || []).map(normalizeEvent);
+    const dbStats = (statsRes.data?.data || []).map((s) => ({
+      id: s.id,
+      labelId: s.label,
+      labelEn: s.label,
+      value: `${s.prefix || ''}${s.nilai_angka ?? ''}${s.suffix || ''}`,
+      _raw: s
+    }));
+
+    let heroShowcase = Array.isArray(base.heroShowcase) ? base.heroShowcase.filter((slot) => dbEvents.some((e) => e.id === slot.eventId)) : [];
+    if (heroShowcase.length === 0 && dbEvents.length > 0) {
+      heroShowcase = dbEvents
+        .filter((e) => e.displayOnHomepage)
+        .slice(0, 4)
+        .map((e, i) => ({ eventId: e.id, order: i + 1, customImage: e.poster || '' }));
+    }
+
+    return {
+      ...base,
+      heroShowcase,
+      stats: dbStats.length > 0 ? dbStats : base.stats
+    };
+  },
   saveHomepage: async (payload) => {
-    mockAdminStore.homepage = { ...mockAdminStore.homepage, ...payload };
-    return mockAdminStore.homepage;
+    const next = { ...mockAdminStore.homepage, ...payload };
+    mockAdminStore.homepage = next;
+    try {
+      localStorage.setItem('ec_homepage_config', JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+    if (!isDemoMode()) {
+      if (Array.isArray(next.heroShowcase)) {
+        for (const slot of next.heroShowcase) {
+          if (slot.eventId && slot.customImage) {
+            await apiClient.patch(`/admin/events/${slot.eventId}`, { foto_cover: slot.customImage }).catch(() => {});
+          }
+        }
+      }
+      if (Array.isArray(next.stats)) {
+        for (const st of next.stats) {
+          if (st.id) {
+            const numMatch = String(st.value || '').match(/[\d.]+/);
+            const nilai = numMatch ? Number(numMatch[0]) : 0;
+            const suffix = String(st.value || '').replace(/^[\d.\s]+/, '') || null;
+            await apiClient.patch(`/admin/stats/${st.id}`, {
+              label: st.labelId || st.labelEn || 'Statistik',
+              nilai_angka: nilai,
+              suffix
+            }).catch(() => {});
+          }
+        }
+      }
+    }
+    return next;
   },
 
   // Programs

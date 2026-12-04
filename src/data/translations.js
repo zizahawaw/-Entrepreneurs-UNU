@@ -170,7 +170,6 @@ export const translations = {
       tagline: 'Nahdlatul Ulama University Yogyakarta'
     },
     hero: {
-      eyebrow: 'STUDENT ENTREPRENEURSHIP COMMUNITY',
       headline: 'Turn Your Ideas Into Real Businesses.',
       description: 'Empowering students to explore entrepreneurship, develop creative ideas, and build meaningful businesses through collaboration and innovation.',
       ctaPrimary: 'Explore Programs',

@@ -1,95 +1,121 @@
 import { useState, useEffect } from 'react';
-import { adminApi } from '../../services/api';
+import { adminApi, extractErrorMessage } from '../../services/api';
 import { useContent } from '../../context/ContentContext';
-import { Toast, Modal, ImageField, StatusBadge } from '../../components/admin/AdminUI';
-import { Save, Eye, Plus, Trash2, CheckCircle2 } from 'lucide-react';
+import { Toast, ImageField } from '../../components/admin/AdminUI';
+import { Save, Plus, Trash2 } from 'lucide-react';
 
 const AboutAdmin = () => {
   const { refreshContent } = useContent();
   const [form, setForm] = useState(null);
   const [saving, setSaving] = useState(false);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
   useEffect(() => {
-    adminApi.getAbout().then((data) => setForm(data)).catch(() => {});
+    adminApi
+      .getAbout()
+      .then((data) => setForm(data))
+      .catch((err) => setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal memuat data About EC.') }));
   }, []);
 
-  const handleSave = async (statusOverride) => {
+  const taglineWords = (form?.tagline || '').trim().split(/\s+/).filter(Boolean).length;
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (taglineWords < 20 || taglineWords > 30) {
+      setToast({ type: 'error', message: `Tagline harus terdiri dari 20–30 kata (saat ini ${taglineWords} kata).` });
+      return;
+    }
     setSaving(true);
     try {
-      const payload = { ...form, status: statusOverride || form.status };
-      const saved = await adminApi.saveAbout(payload);
+      const saved = await adminApi.saveAbout(form);
       setForm(saved);
       await refreshContent();
-      setToast({ type: 'success', message: statusOverride === 'published' ? 'Perubahan About EC dipublikasikan!' : 'Draft About EC tersimpan.' });
-    } catch {
-      setToast({ type: 'error', message: 'Gagal menyimpan perubahan About EC.' });
+      setToast({ type: 'success', message: 'Profil About EC berhasil disimpan ke database!' });
+    } catch (err) {
+      setToast({ type: 'error', message: extractErrorMessage(err, 'Gagal menyimpan perubahan About EC.') });
     } finally {
       setSaving(false);
     }
   };
 
-  if (!form) return <div className="ec-admin-card">Memuat data About EC...</div>;
+  if (!form) return <div className="ec-admin-card">Memuat data About EC dari database...</div>;
 
   return (
-    <div>
+    <form onSubmit={handleSave}>
       <div className="ec-admin-page-header">
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <h1 className="ec-admin-page-title">About EC Management</h1>
-            <StatusBadge status={form.status || 'published'} />
-          </div>
-          <p className="ec-admin-page-desc">Kelola profil organisasi, sejarah, visi & misi, nilai dasar, rekam jejak, dan dokumentasi.</p>
+          <h1 className="ec-admin-page-title">About EC</h1>
+          <p className="ec-admin-page-desc">Kelola profil organisasi, visi, misi, dan rekam jejak (output) yang tersimpan langsung di database.</p>
         </div>
-
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-          <button type="button" className="ec-admin-btn ec-admin-btn-secondary" onClick={() => setPreviewOpen(true)}>
-            <Eye size={15} />
-            <span>Preview</span>
-          </button>
-          <button type="button" className="ec-admin-btn ec-admin-btn-secondary" disabled={saving} onClick={() => handleSave('draft')}>
-            <Save size={15} />
-            <span>Save Draft</span>
-          </button>
-          <button type="button" className="ec-admin-btn ec-admin-btn-primary" disabled={saving} onClick={() => handleSave('published')}>
-            <CheckCircle2 size={15} />
-            <span>Publish Changes</span>
-          </button>
-        </div>
+        <button type="submit" className="ec-admin-btn ec-admin-btn-primary" disabled={saving}>
+          <Save size={15} />
+          <span>{saving ? 'Menyimpan...' : 'Simpan ke Database'}</span>
+        </button>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 20 }}>
-        {/* Intro & Profile */}
+        {/* 1. Profil Organisasi */}
         <div className="ec-admin-card">
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', marginBottom: 16 }}>Introduction & Organization Profile</h2>
+          <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', marginBottom: 16 }}>Profil Organisasi</h2>
+
           <div className="ec-admin-field">
-            <label className="ec-admin-label">Tagline</label>
-            <input type="text" className="ec-admin-input" value={form.tagline || ''} onChange={(e) => setForm({ ...form, tagline: e.target.value })} />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 6 }}>
+              <label className="ec-admin-label" style={{ margin: 0 }}>Tagline (20–30 kata) *</label>
+              <span
+                style={{
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  color: taglineWords >= 20 && taglineWords <= 30 ? '#059669' : '#dc2626'
+                }}
+              >
+                {taglineWords} / 20–30 kata
+              </span>
+            </div>
+            <textarea
+              className="ec-admin-textarea"
+              style={{ minHeight: 72 }}
+              value={form.tagline || ''}
+              onChange={(e) => setForm({ ...form, tagline: e.target.value })}
+              required
+            />
           </div>
+
           <div className="ec-admin-field">
-            <label className="ec-admin-label">Introduction</label>
-            <textarea className="ec-admin-textarea" value={form.introduction || ''} onChange={(e) => setForm({ ...form, introduction: e.target.value })} />
+            <label className="ec-admin-label">Deskripsi Singkat *</label>
+            <textarea
+              className="ec-admin-textarea"
+              value={form.introduction || ''}
+              onChange={(e) => setForm({ ...form, introduction: e.target.value })}
+              required
+            />
           </div>
+
           <div className="ec-admin-field">
-            <label className="ec-admin-label">Organization Profile</label>
-            <textarea className="ec-admin-textarea" value={form.organizationProfile || ''} onChange={(e) => setForm({ ...form, organizationProfile: e.target.value })} />
+            <label className="ec-admin-label">Visi Organisasi *</label>
+            <textarea
+              className="ec-admin-textarea"
+              value={form.vision || ''}
+              onChange={(e) => setForm({ ...form, vision: e.target.value })}
+              required
+            />
           </div>
+
           <div className="ec-admin-field" style={{ marginBottom: 0 }}>
-            <label className="ec-admin-label">History</label>
-            <textarea className="ec-admin-textarea" value={form.history || ''} onChange={(e) => setForm({ ...form, history: e.target.value })} />
+            <label className="ec-admin-label">WhatsApp Katalog Default</label>
+            <input
+              type="text"
+              className="ec-admin-input"
+              placeholder="Contoh: 083824695561"
+              value={form.wa_katalog_default || ''}
+              onChange={(e) => setForm({ ...form, wa_katalog_default: e.target.value })}
+            />
           </div>
         </div>
 
-        {/* Vision & Mission */}
+        {/* 2. Misi Organisasi */}
         <div className="ec-admin-card">
-          <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', marginBottom: 16 }}>Vision & Mission</h2>
-          <div className="ec-admin-field">
-            <label className="ec-admin-label">Vision</label>
-            <textarea className="ec-admin-textarea" value={form.vision || ''} onChange={(e) => setForm({ ...form, vision: e.target.value })} />
-          </div>
-          <div className="ec-admin-label" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <span>Mission Points</span>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', margin: 0 }}>Misi Organisasi</h2>
             <button
               type="button"
               className="ec-admin-btn ec-admin-btn-secondary ec-admin-btn-sm"
@@ -98,220 +124,216 @@ const AboutAdmin = () => {
               <Plus size={14} /> Tambah Misi
             </button>
           </div>
+
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {(form.mission || []).map((m, idx) => (
-              <div key={idx} style={{ display: 'flex', gap: 8 }}>
-                <input
-                  type="text"
-                  className="ec-admin-input"
-                  value={m}
-                  onChange={(e) => {
-                    const next = [...form.mission];
-                    next[idx] = e.target.value;
-                    setForm({ ...form, mission: next });
-                  }}
-                />
-                <button
-                  type="button"
-                  className="ec-admin-btn ec-admin-btn-danger ec-admin-btn-sm"
-                  onClick={() => setForm({ ...form, mission: form.mission.filter((_, i) => i !== idx) })}
-                >
-                  <Trash2 size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Organizational Values & Journey */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20 }}>
-          <div className="ec-admin-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', margin: 0 }}>Organizational Values</h2>
-              <button
-                type="button"
-                className="ec-admin-btn ec-admin-btn-secondary ec-admin-btn-sm"
-                onClick={() => setForm({ ...form, values: [...(form.values || []), { title: '', desc: '' }] })}
-              >
-                <Plus size={14} /> Tambah
-              </button>
-            </div>
-            {(form.values || []).map((val, idx) => (
-              <div key={idx} style={{ padding: 12, borderRadius: 10, background: '#f8fbf9', marginBottom: 10 }}>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            {(form.mission || []).length === 0 ? (
+              <div style={{ fontSize: 13, color: '#6b857c' }}>Belum ada poin misi. Klik "Tambah Misi" untuk menambahkan.</div>
+            ) : (
+              (form.mission || []).map((m, idx) => (
+                <div key={idx} style={{ display: 'flex', gap: 8 }}>
                   <input
                     type="text"
                     className="ec-admin-input"
-                    placeholder="Nilai"
-                    value={val.title}
+                    placeholder={`Poin misi #${idx + 1}`}
+                    value={m}
                     onChange={(e) => {
-                      const next = [...form.values];
-                      next[idx] = { ...next[idx], title: e.target.value };
-                      setForm({ ...form, values: next });
+                      const next = [...form.mission];
+                      next[idx] = e.target.value;
+                      setForm({ ...form, mission: next });
                     }}
                   />
                   <button
                     type="button"
                     className="ec-admin-btn ec-admin-btn-danger ec-admin-btn-sm"
-                    onClick={() => setForm({ ...form, values: form.values.filter((_, i) => i !== idx) })}
+                    onClick={() => setForm({ ...form, mission: form.mission.filter((_, i) => i !== idx) })}
                   >
                     <Trash2 size={14} />
                   </button>
                 </div>
-                <input
-                  type="text"
-                  className="ec-admin-input"
-                  placeholder="Deskripsi"
-                  value={val.desc}
-                  onChange={(e) => {
-                    const next = [...form.values];
-                    next[idx] = { ...next[idx], desc: e.target.value };
-                    setForm({ ...form, values: next });
-                  }}
-                />
-              </div>
-            ))}
-          </div>
-
-          <div className="ec-admin-card">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-              <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', margin: 0 }}>Our Journey</h2>
-              <button
-                type="button"
-                className="ec-admin-btn ec-admin-btn-secondary ec-admin-btn-sm"
-                onClick={() => setForm({ ...form, journey: [...(form.journey || []), { year: '', title: '', desc: '' }] })}
-              >
-                <Plus size={14} /> Tambah
-              </button>
-            </div>
-            {(form.journey || []).map((item, idx) => (
-              <div key={idx} style={{ padding: 12, borderRadius: 10, background: '#f8fbf9', marginBottom: 10 }}>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
-                  <input
-                    type="text"
-                    className="ec-admin-input"
-                    style={{ width: 90 }}
-                    placeholder="Tahun"
-                    value={item.year}
-                    onChange={(e) => {
-                      const next = [...form.journey];
-                      next[idx] = { ...next[idx], year: e.target.value };
-                      setForm({ ...form, journey: next });
-                    }}
-                  />
-                  <input
-                    type="text"
-                    className="ec-admin-input"
-                    placeholder="Judul Milestone"
-                    value={item.title}
-                    onChange={(e) => {
-                      const next = [...form.journey];
-                      next[idx] = { ...next[idx], title: e.target.value };
-                      setForm({ ...form, journey: next });
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="ec-admin-btn ec-admin-btn-danger ec-admin-btn-sm"
-                    onClick={() => setForm({ ...form, journey: form.journey.filter((_, i) => i !== idx) })}
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  className="ec-admin-input"
-                  placeholder="Deskripsi"
-                  value={item.desc}
-                  onChange={(e) => {
-                    const next = [...form.journey];
-                    next[idx] = { ...next[idx], desc: e.target.value };
-                    setForm({ ...form, journey: next });
-                  }}
-                />
-              </div>
-            ))}
+              ))
+            )}
           </div>
         </div>
 
-        {/* Documentation */}
+        {/* 3. Journey & Milestones (about_journey) */}
         <div className="ec-admin-card">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', margin: 0 }}>Documentation Gallery</h2>
+            <div>
+              <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', margin: 0 }}>Journey &amp; Milestones</h2>
+              <p style={{ fontSize: 12.5, color: '#6b857c', margin: '4px 0 0' }}>
+                Timeline perjalanan organisasi yang tampil pada halaman Tentang Kami.
+              </p>
+            </div>
             <button
               type="button"
               className="ec-admin-btn ec-admin-btn-secondary ec-admin-btn-sm"
               onClick={() =>
                 setForm({
                   ...form,
-                  documentation: [...(form.documentation || []), { id: `doc-${Date.now()}`, title: 'Dokumentasi Baru', image: '' }]
+                  journey: [...(form.journey || []), { tahun: String(new Date().getFullYear()), judul: '', deskripsi: '' }]
                 })
               }
             >
-              <Plus size={14} /> Tambah Foto
+              <Plus size={14} /> Tambah Milestone
             </button>
           </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-            {(form.documentation || []).map((doc, idx) => (
-              <div key={doc.id || idx} style={{ padding: 14, borderRadius: 12, border: '1px solid rgba(5,150,105,0.14)' }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>Foto #{idx + 1}</span>
-                  <button
-                    type="button"
-                    className="ec-admin-btn ec-admin-btn-danger ec-admin-btn-sm"
-                    onClick={() => setForm({ ...form, documentation: form.documentation.filter((_, i) => i !== idx) })}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-                <div className="ec-admin-field">
-                  <input
-                    type="text"
-                    className="ec-admin-input"
-                    placeholder="Judul dokumentasi"
-                    value={doc.title}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 14 }}>
+            {(form.journey || []).length === 0 ? (
+              <div style={{ fontSize: 13, color: '#6b857c' }}>Belum ada milestone. Klik "Tambah Milestone" untuk menambahkan.</div>
+            ) : (
+              (form.journey || []).map((item, idx) => (
+                <div key={item.id || idx} style={{ padding: 14, borderRadius: 12, background: '#f8fbf9', border: '1px solid rgba(5,150,105,0.12)' }}>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                    <input
+                      type="text"
+                      className="ec-admin-input"
+                      style={{ width: 110 }}
+                      placeholder="Tahun"
+                      value={item.tahun}
+                      onChange={(e) => {
+                        const next = [...form.journey];
+                        next[idx] = { ...next[idx], tahun: e.target.value };
+                        setForm({ ...form, journey: next });
+                      }}
+                    />
+                    <input
+                      type="text"
+                      className="ec-admin-input"
+                      placeholder="Judul Milestone"
+                      value={item.judul}
+                      onChange={(e) => {
+                        const next = [...form.journey];
+                        next[idx] = { ...next[idx], judul: e.target.value };
+                        setForm({ ...form, journey: next });
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="ec-admin-btn ec-admin-btn-danger ec-admin-btn-sm"
+                      onClick={() => setForm({ ...form, journey: form.journey.filter((_, i) => i !== idx) })}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                  <textarea
+                    className="ec-admin-textarea"
+                    style={{ minHeight: 64 }}
+                    placeholder="Deskripsi milestone"
+                    value={item.deskripsi}
                     onChange={(e) => {
-                      const next = [...form.documentation];
-                      next[idx] = { ...next[idx], title: e.target.value };
-                      setForm({ ...form, documentation: next });
+                      const next = [...form.journey];
+                      next[idx] = { ...next[idx], deskripsi: e.target.value };
+                      setForm({ ...form, journey: next });
                     }}
                   />
                 </div>
-                <ImageField
-                  label="Gambar"
-                  value={doc.image}
-                  onChange={(url) => {
-                    const next = [...form.documentation];
-                    next[idx] = { ...next[idx], image: url };
-                    setForm({ ...form, documentation: next });
-                  }}
-                  onError={(msg) => setToast({ type: 'error', message: msg })}
-                />
-              </div>
-            ))}
+              ))
+            )}
+          </div>
+        </div>
+
+        {/* 4. Our Contributions & Dokumentasi (about_output) */}
+        <div className="ec-admin-card">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+            <div>
+              <h2 style={{ fontSize: 16, fontWeight: 700, color: '#043e2e', margin: 0 }}>Our Contributions &amp; Dokumentasi</h2>
+              <p style={{ fontSize: 12.5, color: '#6b857c', margin: '4px 0 0' }}>
+                Kontribusi nyata &amp; galeri dokumentasi organisasi di halaman Tentang Kami.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="ec-admin-btn ec-admin-btn-secondary ec-admin-btn-sm"
+              onClick={() =>
+                setForm({
+                  ...form,
+                  output: [
+                    ...(form.output || []),
+                    { tahun: new Date().getFullYear(), judul: '', deskripsi: '', gambar_url: '' }
+                  ]
+                })
+              }
+            >
+              <Plus size={14} /> Tambah Item
+            </button>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 16 }}>
+            {(form.output || []).length === 0 ? (
+              <div style={{ fontSize: 13, color: '#6b857c' }}>Belum ada item rekam jejak. Klik "Tambah Item" untuk menambahkan.</div>
+            ) : (
+              (form.output || []).map((item, idx) => (
+                <div key={item.id || idx} style={{ padding: 14, borderRadius: 12, background: '#f8fbf9', border: '1px solid rgba(5,150,105,0.12)' }}>
+                  <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                    <input
+                      type="number"
+                      className="ec-admin-input"
+                      style={{ width: 92 }}
+                      placeholder="Tahun"
+                      min={1900}
+                      max={2100}
+                      value={item.tahun}
+                      onChange={(e) => {
+                        const next = [...form.output];
+                        next[idx] = { ...next[idx], tahun: Number(e.target.value) };
+                        setForm({ ...form, output: next });
+                      }}
+                    />
+                    <input
+                      type="text"
+                      className="ec-admin-input"
+                      placeholder="Judul milestone / dokumentasi"
+                      value={item.judul}
+                      onChange={(e) => {
+                        const next = [...form.output];
+                        next[idx] = { ...next[idx], judul: e.target.value };
+                        setForm({ ...form, output: next });
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="ec-admin-btn ec-admin-btn-danger ec-admin-btn-sm"
+                      onClick={() => setForm({ ...form, output: form.output.filter((_, i) => i !== idx) })}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+
+                  <div className="ec-admin-field">
+                    <textarea
+                      className="ec-admin-textarea"
+                      style={{ minHeight: 68 }}
+                      placeholder="Deskripsi singkat"
+                      value={item.deskripsi}
+                      onChange={(e) => {
+                        const next = [...form.output];
+                        next[idx] = { ...next[idx], deskripsi: e.target.value };
+                        setForm({ ...form, output: next });
+                      }}
+                    />
+                  </div>
+
+                  <ImageField
+                    label="Foto Dokumentasi"
+                    folder="about"
+                    value={item.gambar_url || ''}
+                    onChange={(url) => {
+                      const next = [...form.output];
+                      next[idx] = { ...next[idx], gambar_url: url };
+                      setForm({ ...form, output: next });
+                    }}
+                    onError={(msg) => setToast({ type: 'error', message: msg })}
+                  />
+                </div>
+              ))
+            )}
           </div>
         </div>
       </div>
 
-      {/* Preview Modal */}
-      <Modal open={previewOpen} title="Preview About EC" onClose={() => setPreviewOpen(false)} large>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>{form.tagline}</div>
-          <p style={{ fontSize: 14, lineHeight: 1.7 }}>{form.introduction}</p>
-          <p style={{ fontSize: 14, lineHeight: 1.7 }}>{form.organizationProfile}</p>
-          <h4 style={{ color: '#043e2e', marginBottom: 4 }}>Visi</h4>
-          <p style={{ fontSize: 14, lineHeight: 1.7 }}>{form.vision}</p>
-          <h4 style={{ color: '#043e2e', marginBottom: 4 }}>Misi</h4>
-          <ul style={{ paddingLeft: 18 }}>
-            {(form.mission || []).map((m, i) => (
-              <li key={i} style={{ fontSize: 13.5, marginBottom: 4 }}>{m}</li>
-            ))}
-          </ul>
-        </div>
-      </Modal>
-
       <Toast toast={toast} onClose={() => setToast(null)} />
-    </div>
+    </form>
   );
 };
 

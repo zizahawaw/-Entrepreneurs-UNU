@@ -1,4 +1,6 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { Navigation } from 'lucide-react';
 import { useLanguage } from '../../context/LanguageContext';
 import { useContent } from '../../context/ContentContext';
 import { translations } from '../../data/translations';
@@ -7,6 +9,13 @@ const HeroSection = () => {
   const { lang } = useLanguage();
   const { content } = useContent();
   const t = translations[lang].hero;
+  const [scrollY, setScrollY] = useState(0);
+
+  useEffect(() => {
+    const onScroll = () => setScrollY(window.scrollY || 0);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const liveHeroEvents = Array.isArray(content?.heroEvents) ? content.heroEvents : [];
   const eventCards = liveHeroEvents.slice(0, 4).map((ev, idx) => {
@@ -32,15 +41,16 @@ const HeroSection = () => {
 
   return (
     <section className="ec-hero-smartstart">
-      <div className="ec-container">
+      <div
+        className="ec-hero-parallax-bg"
+        style={{ transform: `translate3d(0, ${Math.min(scrollY * 0.28, 120)}px, 0) scale(1.01)` }}
+        aria-hidden="true"
+      />
+      <div className="ec-hero-parallax-overlay" aria-hidden="true" />
+      <div className="ec-container" style={{ position: 'relative', zIndex: 2 }}>
         <div className="ec-hero-smartstart-grid">
           {/* ================= LEFT COLUMN ================= */}
           <div className="ec-hero-smartstart-left">
-            {/* Clean Editorial Eyebrow (No AI Capsule Badge) */}
-            <div className="ec-hero-clean-eyebrow">
-              {heroCfg?.eyebrow || t.eyebrow}
-            </div>
-
             {/* Main Headline */}
             <h1 className="ec-hero-smartstart-headline">
               {lang === 'id' ? (
@@ -79,11 +89,11 @@ const HeroSection = () => {
 
             {/* Clean Typographic Highlights (No AI Capsule Buttons) */}
             <div className="ec-hero-clean-highlights">
-              <span>✦ {t.highlight1}</span>
+              <span> {t.highlight1}</span>
               <span className="ec-hero-sep">•</span>
-              <span>✦ {t.highlight2}</span>
+              <span> {t.highlight2}</span>
               <span className="ec-hero-sep">•</span>
-              <span>✦ {t.highlight3}</span>
+              <span>{t.highlight3}</span>
             </div>
           </div>
 
@@ -94,15 +104,17 @@ const HeroSection = () => {
                 <div className="ec-hero-cards-col ec-hero-col-1">
                   {[eventCards[0], eventCards[2]].filter(Boolean).map((card) => (
                     <Link key={card.id} to={card.link} className="ec-square-event-card">
-                      <div className="ec-square-event-media">
-                        {card.image && <img src={card.image} alt={card.title} className="ec-square-event-img" />}
-                        <span className="ec-square-event-badge" style={{ background: card.statusBg }}>
-                          {card.status}
+                      {card.image && <img src={card.image} alt={card.title} className="ec-square-event-img" />}
+                      <div className="ec-square-event-overlay" />
+                      <div className="ec-square-event-bottom">
+                        <div className="ec-square-event-meta">
+                          <h3 className="ec-square-event-title">{card.title}</h3>
+                          <p className="ec-square-event-desc">{card.status || card.desc}</p>
+                        </div>
+                        <span className="ec-square-event-pill">
+                          <Navigation size={11} />
+                          <span>{lang === 'id' ? 'Detail' : 'Explore'}</span>
                         </span>
-                      </div>
-                      <div className="ec-square-event-info">
-                        <h3 className="ec-square-event-title">{card.title}</h3>
-                        <p className="ec-square-event-desc">{card.desc}</p>
                       </div>
                     </Link>
                   ))}
@@ -110,15 +122,17 @@ const HeroSection = () => {
                 <div className="ec-hero-cards-col ec-hero-col-2">
                   {[eventCards[1], eventCards[3]].filter(Boolean).map((card) => (
                     <Link key={card.id} to={card.link} className="ec-square-event-card">
-                      <div className="ec-square-event-media">
-                        {card.image && <img src={card.image} alt={card.title} className="ec-square-event-img" />}
-                        <span className="ec-square-event-badge" style={{ background: card.statusBg }}>
-                          {card.status}
+                      {card.image && <img src={card.image} alt={card.title} className="ec-square-event-img" />}
+                      <div className="ec-square-event-overlay" />
+                      <div className="ec-square-event-bottom">
+                        <div className="ec-square-event-meta">
+                          <h3 className="ec-square-event-title">{card.title}</h3>
+                          <p className="ec-square-event-desc">{card.status || card.desc}</p>
+                        </div>
+                        <span className="ec-square-event-pill">
+                          <Navigation size={11} />
+                          <span>{lang === 'id' ? 'Detail' : 'Explore'}</span>
                         </span>
-                      </div>
-                      <div className="ec-square-event-info">
-                        <h3 className="ec-square-event-title">{card.title}</h3>
-                        <p className="ec-square-event-desc">{card.desc}</p>
                       </div>
                     </Link>
                   ))}

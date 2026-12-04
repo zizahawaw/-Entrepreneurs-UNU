@@ -244,7 +244,10 @@ const About = () => {
           </div>
 
           <div style={{ maxWidth: 780, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 32 }}>
-            {timeline.map((item, idx) => (
+            {(Array.isArray(liveAbout?.journey) && liveAbout.journey.length > 0
+              ? liveAbout.journey.map((j) => ({ year: j.tahun, title: j.judul, desc: j.deskripsi }))
+              : timeline
+            ).map((item, idx) => (
               <div key={idx} style={{ display: 'flex', gap: 24, alignItems: 'flex-start' }}>
                 <div style={{ width: 120, flexShrink: 0, textAlign: 'right' }}>
                   <div style={{ fontFamily: 'var(--font-heading)', fontSize: 18, fontWeight: 800, color: 'var(--ec-emerald)' }}>
@@ -275,41 +278,53 @@ const About = () => {
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 24 }}>
-            <div className="ec-card" style={{ padding: 28 }}>
-              <div style={{ fontSize: 32, marginBottom: 12 }}>🤝</div>
-              <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>
-                {lang === 'id' ? 'Saluran Distribusi Konsinyasi' : 'Consignment Distribution Pipeline'}
-              </h4>
-              <p style={{ fontSize: 13.5, color: 'var(--ec-muted)' }}>
-                {lang === 'id'
-                  ? 'Membantu puluhan mahasiswa memasarkan produk kuliner dan kerajinan tangan ke pasar kampus secara tertata.'
-                  : 'Helping dozens of students distribute handmade goods and snacks into organized campus retail.'}
-              </p>
-            </div>
+            {Array.isArray(liveAbout?.output) && liveAbout.output.length > 0 ? (
+              liveAbout.output.map((item) => (
+                <div key={item.id} className="ec-card" style={{ padding: 28 }}>
+                  <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--ec-emerald)', marginBottom: 8 }}>{item.tahun}</div>
+                  <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>{item.judul}</h4>
+                  <p style={{ fontSize: 13.5, color: 'var(--ec-muted)', lineHeight: 1.6 }}>{item.deskripsi}</p>
+                </div>
+              ))
+            ) : (
+              <>
+                <div className="ec-card" style={{ padding: 28 }}>
+                  <div style={{ fontSize: 32, marginBottom: 12 }}>🤝</div>
+                  <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>
+                    {lang === 'id' ? 'Saluran Distribusi Konsinyasi' : 'Consignment Distribution Pipeline'}
+                  </h4>
+                  <p style={{ fontSize: 13.5, color: 'var(--ec-muted)' }}>
+                    {lang === 'id'
+                      ? 'Membantu puluhan mahasiswa memasarkan produk kuliner dan kerajinan tangan ke pasar kampus secara tertata.'
+                      : 'Helping dozens of students distribute handmade goods and snacks into organized campus retail.'}
+                  </p>
+                </div>
 
-            <div className="ec-card" style={{ padding: 28 }}>
-              <div style={{ fontSize: 32, marginBottom: 12 }}>🎙️</div>
-              <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>
-                {lang === 'id' ? 'Podcast Edukasi Wirausaha Sosial' : 'Social Entrepreneurship Podcast'}
-              </h4>
-              <p style={{ fontSize: 13.5, color: 'var(--ec-muted)' }}>
-                {lang === 'id'
-                  ? 'Menghadirkan konten audio-visual berbobot bersama BAZNAS DIY tentang kemandirian pemuda dan zakat produktif.'
-                  : 'Producing impactful audio-visual series on youth financial literacy and community development.'}
-              </p>
-            </div>
+                <div className="ec-card" style={{ padding: 28 }}>
+                  <div style={{ fontSize: 32, marginBottom: 12 }}>🎙️</div>
+                  <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>
+                    {lang === 'id' ? 'Podcast Edukasi Wirausaha Sosial' : 'Social Entrepreneurship Podcast'}
+                  </h4>
+                  <p style={{ fontSize: 13.5, color: 'var(--ec-muted)' }}>
+                    {lang === 'id'
+                      ? 'Menghadirkan konten audio-visual berbobot bersama BAZNAS DIY tentang kemandirian pemuda dan zakat produktif.'
+                      : 'Producing impactful audio-visual series on youth financial literacy and community development.'}
+                  </p>
+                </div>
 
-            <div className="ec-card" style={{ padding: 28 }}>
-              <div style={{ fontSize: 32, marginBottom: 12 }}>👕</div>
-              <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>
-                {lang === 'id' ? 'Layanan Konveksi & Merchandise' : 'Apparel & Merchandise Services'}
-              </h4>
-              <p style={{ fontSize: 13.5, color: 'var(--ec-muted)' }}>
-                {lang === 'id'
-                  ? 'Menyediakan kebutuhan seragam PDH, varsity, dan kado wisuda berkualitas bagi organisasi dan angkatan.'
-                  : 'Supplying high-grade custom organizational uniforms, jackets, and graduation gifts.'}
-              </p>
-            </div>
+                <div className="ec-card" style={{ padding: 28 }}>
+                  <div style={{ fontSize: 32, marginBottom: 12 }}>👕</div>
+                  <h4 style={{ fontSize: 17, marginBottom: 8, color: 'var(--ec-deep-green)' }}>
+                    {lang === 'id' ? 'Layanan Konveksi & Merchandise' : 'Apparel & Merchandise Services'}
+                  </h4>
+                  <p style={{ fontSize: 13.5, color: 'var(--ec-muted)' }}>
+                    {lang === 'id'
+                      ? 'Menyediakan kebutuhan seragam PDH, varsity, dan kado wisuda berkualitas bagi organisasi dan angkatan.'
+                      : 'Supplying high-grade custom organizational uniforms, jackets, and graduation gifts.'}
+                  </p>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>

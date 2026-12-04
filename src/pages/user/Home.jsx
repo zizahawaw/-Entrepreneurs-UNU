@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../../context/LanguageContext';
 import { useContent } from '../../context/ContentContext';
@@ -9,13 +9,38 @@ import { InstagramIcon, YoutubeIcon, TiktokIcon } from '../../components/common/
 import {
   ArrowRight,
   Calendar,
-  MapPin,
-  Clock,
   Play,
   ExternalLink,
   CheckCircle2,
   ChevronRight
 } from 'lucide-react';
+
+const AnimatedStatNumber = ({ value, visible }) => {
+  const str = String(value ?? '0');
+  const match = str.match(/^([^\d]*)(\d+)(.*)$/);
+  const [displayNum, setDisplayNum] = useState(0);
+
+  useEffect(() => {
+    if (!match || !visible) return undefined;
+    const target = Number(match[2]);
+    let raf;
+    const duration = 700;
+    const start = performance.now();
+    const tick = (now) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - (1 - progress) ** 3;
+      setDisplayNum(Math.round(target * eased));
+      if (progress < 1) {
+        raf = requestAnimationFrame(tick);
+      }
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [visible, str]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!match) return <>{str}</>;
+  return <>{`${match[1]}${visible ? displayNum : 0}${match[3]}`}</>;
+};
 
 const Home = () => {
   const { lang } = useLanguage();
@@ -24,6 +49,24 @@ const Home = () => {
   const [activeAchTab, setActiveAchTab] = useState('all');
   const [podcastModalOpen, setPodcastModalOpen] = useState(false);
   const [liveAchievements, setLiveAchievements] = useState([]);
+  const [statsVisible, setStatsVisible] = useState(false);
+  const statsRef = useRef(null);
+
+  useEffect(() => {
+    const el = statsRef.current;
+    if (!el || typeof IntersectionObserver === 'undefined') {
+      setStatsVisible(true);
+      return undefined;
+    }
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        setStatsVisible(entry.isIntersecting);
+      },
+      { threshold: 0.15 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -56,6 +99,7 @@ const Home = () => {
         summary: { id: ev.shortDesc || ev.fullDesc || '', en: ev.shortDesc || ev.fullDesc || '' },
         image: ev.poster || '',
         date: ev.date,
+        quota: ev.quota,
         time: `${ev.startTime || '09:00'} - ${ev.endTime || '12:00'} WIB`,
         location: ev.location || 'Kampus Terpadu UNU Yogyakarta'
       }))
@@ -105,6 +149,7 @@ const Home = () => {
     ? content.partners.map((p) => ({
         id: p.id,
         name: p.name,
+        logo: p.logo || '',
         logoText: p.logoText || (p.name || '').slice(0, 8).toUpperCase(),
         type: p.category || 'Mitra',
         typeEn: p.category || 'Partner'
@@ -130,11 +175,13 @@ const Home = () => {
 
       {/* 4. EC STATISTICS STRIP */}
       <div className="ec-container">
-        <div className="ec-stats-strip">
+        <div ref={statsRef} className={`ec-stats-strip ${statsVisible ? 'is-visible' : ''}`}>
           <div className="ec-stats-grid">
             {homeStats.slice(0, 4).map((st, idx) => (
-              <div key={idx} className="ec-stat-item">
-                <div className="ec-stat-number">{st.value}</div>
+              <div key={idx} className="ec-stat-item" style={{ transitionDelay: `${idx * 90}ms` }}>
+                <div className="ec-stat-number">
+                  <AnimatedStatNumber value={st.value} visible={statsVisible} />
+                </div>
                 <div className="ec-stat-label">{lang === 'id' ? st.labelId : st.labelEn}</div>
               </div>
             ))}
@@ -158,65 +205,31 @@ const Home = () => {
             </Link>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 28 }}>
-            {homeEvents.slice(0, 3).map((item) => {
+          <div className="ec-poster-events-grid">
+            {homeEvents.slice(0, 4).map((item) => {
               const title = lang === 'id' ? item.title.id : item.title.en;
-              const summary = lang === 'id' ? item.summary.id : item.summary.en;
               const statusText = lang === 'id' ? item.statusLabel.id : item.statusLabel.en;
 
               return (
-                <div key={item.id} className="ec-card" style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ position: 'relative', height: 210, overflow: 'hidden' }}>
-                    <img
-                      src={item.image}
-                      alt={title}
-                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
-                    />
-                    <div style={{ position: 'absolute', top: 12, left: 12, background: 'rgba(7, 46, 37, 0.85)', backdropFilter: 'blur(8px)', color: '#34d399', fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 0 }}>
-                      {item.category}
-                    </div>
-                    <div style={{ position: 'absolute', top: 12, right: 12, background: item.openRegistration ? 'rgba(16, 185, 129, 0.95)' : 'rgba(249, 115, 22, 0.95)', color: '#fff', fontSize: 11, fontWeight: 700, padding: '4px 10px', borderRadius: 0 }}>
-                      {statusText}
+                <Link key={item.id} to={`/event/${item.slug}`} className="ec-poster-event-card">
+                  {item.image && <img src={item.image} alt={title} className="ec-poster-event-img" />}
+                  <div className="ec-poster-event-overlay" />
+                  <div className="ec-poster-event-top">
+                    <span className="ec-poster-event-icon">
+                      <Calendar size={14} />
+                    </span>
+                    <span className="ec-poster-event-badge">
+                      {item.openRegistration ? 'OPEN ★' : statusText}
+                    </span>
+                  </div>
+                  <div className="ec-poster-event-bottom">
+                    <h3 className="ec-poster-event-title">{title}</h3>
+                    <div className="ec-poster-event-pills">
+                      <span className="ec-poster-event-pill">{item.date || '2027'}</span>
+                      <span className="ec-poster-event-pill">{item.category}</span>
                     </div>
                   </div>
-
-                  <div style={{ padding: 24, display: 'flex', flexDirection: 'column', flex: 1 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: 13, color: 'var(--ec-muted)', marginBottom: 10, flexWrap: 'wrap' }}>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                        <Calendar size={14} color="#059669" />
-                        <span>{item.date}</span>
-                      </span>
-                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                        <Clock size={14} color="#059669" />
-                        <span>{item.time}</span>
-                      </span>
-                    </div>
-
-                    <h3 style={{ fontSize: 18, color: 'var(--ec-deep-green)', marginBottom: 8, lineHeight: 1.3 }}>
-                      {title}
-                    </h3>
-                    <p style={{ fontSize: 13.5, color: 'var(--ec-slate)', lineHeight: 1.6, marginBottom: 16, flex: 1 }}>
-                      {summary}
-                    </p>
-
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12.5, color: 'var(--ec-muted)', marginBottom: 20 }}>
-                      <MapPin size={14} color="#ea580c" style={{ flexShrink: 0 }} />
-                      <span style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.location}</span>
-                    </div>
-
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, borderTop: '1px solid var(--ec-border)' }}>
-                      <Link to={`/event/${item.slug}`} className="ec-btn ec-btn-secondary" style={{ padding: '8px 16px', fontSize: 13 }}>
-                        <span>{t.eventUpdate.viewEvent}</span>
-                      </Link>
-                      {item.openRegistration && (
-                        <Link to={`/event/${item.slug}/daftar`} className="ec-btn ec-btn-accent" style={{ padding: '8px 16px', fontSize: 13 }}>
-                          <span>{t.eventUpdate.registerNow}</span>
-                          <ArrowRight size={14} />
-                        </Link>
-                      )}
-                    </div>
-                  </div>
-                </div>
+                </Link>
               );
             })}
           </div>
@@ -701,17 +714,21 @@ const Home = () => {
             </Link>
           </div>
 
-          <div className="ec-partners-grid">
-            {homePartners.map((partner) => (
-              <div key={partner.id} className="ec-partner-box">
-                <div className="ec-partner-logo-placeholder">
-                  {partner.logoText}
-                </div>
-                <div className="ec-partner-name">{partner.name}</div>
-                <div className="ec-partner-type">{lang === 'id' ? partner.type : partner.typeEn}</div>
+          {homePartners.length > 0 && (
+            <div className="ec-partner-marquee">
+              <div className="ec-partner-marquee-track">
+                {[...homePartners, ...homePartners].map((partner, idx) => (
+                  <div key={`${partner.id}-${idx}`} className="ec-partner-marquee-item" title={partner.name}>
+                    {partner.logo ? (
+                      <img src={partner.logo} alt={partner.name} className="ec-partner-marquee-img" />
+                    ) : (
+                      <span className="ec-partner-marquee-fallback">{partner.logoText}</span>
+                    )}
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
+            </div>
+          )}
         </div>
       </section>
 

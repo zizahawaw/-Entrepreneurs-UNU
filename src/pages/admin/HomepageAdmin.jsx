@@ -203,6 +203,7 @@ const HomepageAdmin = () => {
                 </div>
                 <ImageField
                   label="Foto Showcase"
+                  folder="event"
                   value={slot.customImage || evt?.poster || ''}
                   onChange={(url) => {
                     const next = [...showcase];

@@ -27,9 +27,15 @@ const Navbar = () => {
   return (
     <header className="ec-navbar">
       <div className="ec-container ec-navbar-inner">
-        {/* Brand: Cukup Logo Saja Sesuai Permintaan User */}
-        <Link to="/" className="ec-brand" onClick={closeMenu} title="Entrepreneurs Club UNU Yogyakarta">
-          <img src="/logo-ec.png" alt="Entrepreneurs Club UNU Logo" className="ec-brand-logo" />
+        {/* Brand: Circular Logo + 2-Line Title (GUT / Entrepreneurs Club UNU) */}
+        <Link to="/" className="ec-brand" onClick={closeMenu} title="GUT — Entrepreneurs Club UNU Yogyakarta">
+          <div className="ec-brand-logo-wrap">
+            <img src="/logo-ec.png" alt="GUT Entrepreneurs Club UNU Logo" className="ec-brand-logo" />
+          </div>
+          <div className="ec-brand-text-wrap">
+            <span className="ec-brand-text">Entrepreneurs Club</span>
+            <span className="ec-brand-subtitle">UNU Yogyakarta</span>
+          </div>
         </Link>
 
         {/* Desktop Nav Links — Beranda & Semua Menu Sejajar Rapi */}
@@ -57,9 +63,9 @@ const Navbar = () => {
           <LanguageSwitcher />
 
           {/* Join Us CTA */}
-          <Link to="/rekrutmen" className="ec-btn ec-btn-accent" style={{ padding: '9px 18px', fontSize: '13.5px' }}>
+          <Link to="/rekrutmen" className="ec-btn ec-btn-accent" style={{ padding: '8px 14px', fontSize: '13px' }}>
             <span>{t.joinUs}</span>
-            <ArrowRight size={14} />
+            <ArrowRight size={13} />
           </Link>
 
           {/* Mobile Menu Toggle Button */}

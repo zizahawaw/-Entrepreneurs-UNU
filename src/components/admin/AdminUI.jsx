@@ -94,8 +94,8 @@ export const ImageField = ({ label, value, onChange, onError }) => {
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (!['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'image/svg+xml'].includes(file.type)) {
-      onError?.('Format gambar harus PNG, JPG, WEBP, GIF, atau SVG.');
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      onError?.('Format gambar harus PNG, JPG, atau WEBP.');
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
@@ -111,6 +111,8 @@ export const ImageField = ({ label, value, onChange, onError }) => {
         reader.readAsDataURL(file);
       });
       const uploaded = await adminApi.uploadMedia({
+        file,
+        folder: 'lainnya',
         filename: file.name,
         name: file.name.replace(/\.[^.]+$/, ''),
         mimeType: file.type,

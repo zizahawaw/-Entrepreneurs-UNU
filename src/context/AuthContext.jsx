@@ -1,15 +1,14 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import { adminApi, getSessionToken, setSessionToken } from '../services/api';
+import { adminApi, getSessionToken, setSessionToken, isDemoMode, setDemoMode } from '../services/api';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(() => Boolean(getSessionToken()));
+  const [loading, setLoading] = useState(() => Boolean(getSessionToken()) || isDemoMode());
 
   useEffect(() => {
-    const token = getSessionToken();
-    if (!token) return;
+    if (!getSessionToken() && !isDemoMode()) return;
     let active = true;
     adminApi
       .me()
@@ -18,6 +17,7 @@ export const AuthProvider = ({ children }) => {
       })
       .catch(() => {
         setSessionToken(null);
+        setDemoMode(false);
         if (active) setUser(null);
       })
       .finally(() => {
@@ -34,6 +34,13 @@ export const AuthProvider = ({ children }) => {
     return data.user;
   }, []);
 
+  const enterDemoMode = useCallback(async () => {
+    setDemoMode(true);
+    const demoUser = await adminApi.me();
+    setUser(demoUser);
+    return demoUser;
+  }, []);
+
   const logout = useCallback(async () => {
     await adminApi.logout();
     setUser(null);
@@ -46,7 +53,18 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   return (
-    <AuthContext.Provider value={{ user, loading, isAuthenticated: Boolean(user), login, logout, refreshUser }}>
+    <AuthContext.Provider
+      value={{
+        user,
+        loading,
+        isAuthenticated: Boolean(user),
+        isDemo: isDemoMode(),
+        login,
+        enterDemoMode,
+        logout,
+        refreshUser
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );
